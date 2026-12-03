@@ -9,7 +9,7 @@ from .base_datos import crear_fabrica_sesiones, crear_motor
 from .configuracion import obtener_configuracion
 from .registro import configurar_registro
 from .robot.principal import crear_robot
-from .rutas import salud, telegram
+from .rutas import catalogo, salud, telegram
 
 registro = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ async def ciclo_vida(app: FastAPI):
     registro.info("Cafetur iniciado en entorno %s", config.entorno)
 
     if config.token_telegram_configurado:
-        robot, despachador = crear_robot(config)
+        robot, despachador = crear_robot(config, app.state.fabrica_sesiones)
         app.state.robot = robot
         app.state.despachador = despachador
         registro.info("Robot de Telegram configurado")
@@ -51,6 +51,7 @@ def crear_aplicacion() -> FastAPI:
         lifespan=ciclo_vida,
     )
     aplicacion.include_router(salud.router)
+    aplicacion.include_router(catalogo.router)
     aplicacion.include_router(telegram.router)
     return aplicacion
 

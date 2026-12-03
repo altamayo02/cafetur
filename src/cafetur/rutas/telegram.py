@@ -35,7 +35,15 @@ async def recibir_actualizacion(
             content={"detalle": "Secreto de webhook inválido."},
         )
 
-    datos = await request.json()
-    actualizacion = Update.model_validate(datos)
+    try:
+        datos = await request.json()
+        actualizacion = Update.model_validate(datos)
+    except ValueError:
+        registro.warning("Actualización de Telegram inválida")
+        return JSONResponse(
+            status_code=400,
+            content={"detalle": "Actualización inválida."},
+        )
+
     await despachador.feed_webhook_update(robot, actualizacion)
     return {"ok": True}

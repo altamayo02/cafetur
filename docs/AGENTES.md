@@ -29,6 +29,7 @@ Dejar constancia verificable del uso de agentes de inteligencia artificial en el
 |---|---|---|---|---|---|---|
 | OpenCode — agente de especificación | 2026-12-03 | Redactar especificaciones funcional y técnica, modelo de datos, decisiones y plan | `docs/NEGOCIO.md` y decisiones acordadas en conversación | Documentos de especificación, modelo, decisiones y plan, con diagramas en Mermaid | Pendiente de validación del estudiante | `docs/ESPECIFICACION_FUNCIONAL.md`, `docs/ESPECIFICACION_TECNICA.md`, `docs/MODELO_DE_DATOS.md`, `docs/DECISIONES_ARQUITECTURA.md`, `docs/PLAN_DESARROLLO.md` |
 | OpenCode — agente de codificación | 2026-12-03 | Implementar el incremento 0 (cimientos) | Plan de desarrollo, especificación técnica y modelo de datos | Servidor FastAPI con `/` y `/salud`, migración inicial de municipios, robot de Telegram, pruebas y contenedores | Pendiente de validación del estudiante | `src/`, `migraciones/`, `pruebas/`, `compose.yaml` |
+| OpenCode — agente de codificación | 2026-12-03 | Implementar el incremento 1 (catálogo público) | Plan de desarrollo, especificaciones funcional y técnica, modelo de datos y decisiones de arquitectura | Modelos de categoría, publicación y detalles; migración `0002`; API `/api/v1`; exploración y fichas en el robot; datos de demostración y 36 pruebas | Pendiente de validación del estudiante | `src/cafetur/`, `migraciones/versions/0002_crear_catalogo_publico.py`, `pruebas/`, `src/cafetur/semilla.py` |
 
 ## 5. Enlaces
 

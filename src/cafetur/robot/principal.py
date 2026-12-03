@@ -6,22 +6,30 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from ..base_datos import crear_fabrica_sesiones, crear_motor
 from ..configuracion import Configuracion, obtener_configuracion
 from ..registro import configurar_registro
-from .manejadores import router as router_principal
+from .catalogo import crear_router_catalogo
+from .manejadores import crear_router_principal
 
 registro = logging.getLogger(__name__)
 
 
-def crear_robot(config: Configuracion) -> tuple[Bot, Dispatcher]:
+def crear_robot(
+    config: Configuracion,
+    fabrica_sesiones: async_sessionmaker[AsyncSession] | None = None,
+) -> tuple[Bot, Dispatcher]:
     """Crea el robot y el despachador con los manejadores registrados."""
     robot = Bot(
         token=config.token_telegram,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     despachador = Dispatcher()
-    despachador.include_router(router_principal)
+    despachador.include_router(crear_router_principal())
+    if fabrica_sesiones is not None:
+        despachador.include_router(crear_router_catalogo(fabrica_sesiones))
     return robot, despachador
 
 
@@ -37,12 +45,15 @@ def ejecutar_sondeo() -> None:
 
 
 async def _ejecutar_sondeo(config: Configuracion) -> None:
-    robot, despachador = crear_robot(config)
+    motor = crear_motor(config)
+    fabrica_sesiones = crear_fabrica_sesiones(motor)
+    robot, despachador = crear_robot(config, fabrica_sesiones)
     try:
         registro.info("Robot iniciado en modo sondeo")
         await despachador.start_polling(robot)
     finally:
         await robot.session.close()
+        await motor.dispose()
 
 
 def configurar_webhook() -> None:

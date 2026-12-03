@@ -70,23 +70,23 @@ erDiagram
         fecha actualizado_en
     }
     ATRACTIVO_DETALLE {
-        entero publicacion_id PK
+        entero identificador PK, FK
         texto tipo_atractivo
     }
     ESTABLECIMIENTO_DETALLE {
-        entero publicacion_id PK
+        entero identificador PK, FK
         texto tipo_establecimiento
         texto horario
         texto servicios
     }
     RUTA_DETALLE {
-        entero publicacion_id PK
+        entero identificador PK, FK
         texto duracion
         texto dificultad
         decimal precio_referencia
     }
     EVENTO_DETALLE {
-        entero publicacion_id PK
+        entero identificador PK, FK
         fecha fecha_inicio
         fecha fecha_fin
         texto lugar

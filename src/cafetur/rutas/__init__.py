@@ -1,5 +1,5 @@
 """Rutas de la interfaz de programación."""
 
-from . import salud, telegram
+from . import catalogo, salud, telegram
 
-__all__ = ["salud", "telegram"]
+__all__ = ["catalogo", "salud", "telegram"]

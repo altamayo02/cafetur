@@ -1,0 +1,96 @@
+"""Pruebas de los textos y botones del catálogo en el robot."""
+
+from cafetur.esquemas.catalogo import (
+    ContactoResumen,
+    MunicipioDetalle,
+    PublicacionDetalle,
+)
+from cafetur.robot.catalogo import (
+    _identificador,
+    _vista_municipio,
+    _vista_publicacion,
+)
+
+
+def _publicacion(**cambios) -> PublicacionDetalle:
+    datos = {
+        "identificador": 7,
+        "tipo": "ruta",
+        "nombre": "Ruta del Café",
+        "descripcion": "Recorrido por fincas cafeteras.",
+        "municipio_id": 3,
+        "municipio": "Manizales",
+        "categoria": "Rutas y experiencias",
+        "imagen_principal": None,
+        "direccion": "Vía al Magdalena",
+        "latitud": 5.0567,
+        "longitud": -75.4667,
+        "imagenes": [],
+        "contactos": [ContactoResumen(tipo="telefono", valor="+57 606 000 0000")],
+        "detalle": {
+            "duracion": "4 horas",
+            "dificultad": "baja",
+            "precio_referencia": 85000.0,
+        },
+    }
+    datos.update(cambios)
+    return PublicacionDetalle(**datos)
+
+
+def test_vista_publicacion_incluye_detalle_mapa_y_contacto():
+    texto, teclado = _vista_publicacion(_publicacion())
+
+    assert "Ruta del Café" in texto
+    assert "Duración: 4 horas" in texto
+    assert "Precio de referencia: $ 85.000" in texto
+    assert "openstreetmap.org/?mlat=5.056700" in texto
+    assert "Teléfono: +57 606 000 0000" in texto
+    assert teclado.inline_keyboard[0][0].callback_data == "municipio:3"
+
+
+def test_vista_publicacion_escapa_html():
+    texto, _ = _vista_publicacion(
+        _publicacion(nombre="Ruta <del Café>", descripcion="Cata & recorrido")
+    )
+
+    assert "Ruta &lt;del Café&gt;" in texto
+    assert "Cata &amp; recorrido" in texto
+
+
+def test_vista_evento_incluye_fechas_y_agenda():
+    texto, teclado = _vista_publicacion(
+        _publicacion(
+            tipo="evento",
+            nombre="Feria de Manizales",
+            detalle={
+                "fecha_inicio": "2026-12-20",
+                "fecha_fin": "2026-12-25",
+                "lugar": "Plaza de Toros",
+            },
+        )
+    )
+
+    assert "📅 20/12/2026 al 25/12/2026" in texto
+    assert "Lugar: Plaza de Toros" in texto
+    assert any(
+        boton.callback_data == "agenda" for fila in teclado.inline_keyboard for boton in fila
+    )
+
+
+def test_vista_municipio_sin_publicaciones():
+    detalle = MunicipioDetalle(
+        identificador=9,
+        nombre="Sin Contenido",
+        publicaciones={},
+    )
+    texto, teclado = _vista_municipio(detalle)
+
+    assert "todavía no tiene publicaciones publicadas" in texto
+    assert teclado.inline_keyboard[-1][0].callback_data == "menu"
+
+
+def test_identificador_de_boton():
+    assert _identificador("municipio:12", "municipio") == 12
+    assert _identificador("municipio:no", "municipio") is None
+    assert _identificador("publicacion:3", "municipio") is None
+    assert _identificador(None, "municipio") is None
