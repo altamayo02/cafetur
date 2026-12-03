@@ -1,0 +1,32 @@
+services:
+  base_datos:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cafetur
+      POSTGRES_USER: cafetur
+      POSTGRES_PASSWORD: cafetur
+    ports:
+      - "5432:5432"
+    volumes:
+      - datos_bd:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cafetur -d cafetur"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  aplicacion:
+    build: .
+    env_file:
+      - .env
+    environment:
+      CAFETUR_BASE_DATOS: postgresql+asyncpg://cafetur:cafetur@base_datos:5432/cafetur
+    ports:
+      - "8000:8000"
+    depends_on:
+      base_datos:
+        condition: service_healthy
+    command: sh -c "alembic upgrade head && uvicorn cafetur.servidor:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  datos_bd:

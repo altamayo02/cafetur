@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+*.pyo
+cafetur.db
+prueba.db
+pruebas
+docs
+.env
+.ruff_cache
+.pytest_cache

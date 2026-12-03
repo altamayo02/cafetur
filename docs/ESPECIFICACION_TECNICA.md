@@ -1,0 +1,192 @@
+# Cafetur — Especificación técnica
+
+## 1. Propósito
+
+Describir la arquitectura, los componentes, las integraciones y las decisiones técnicas de Cafetur, en coherencia con la especificación funcional y el modelo de datos.
+
+**Estado:** arquitectura ratificada. El detalle de cada decisión está en [`DECISIONES_ARQUITECTURA.md`](DECISIONES_ARQUITECTURA.md); el plan y los asuntos pendientes, en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md).
+
+## 2. Principios de diseño
+
+- **El servidor manda.** Autenticación, autorización, validación, persistencia y reglas de negocio viven en el servidor; la interfaz del robot y las mini aplicaciones son solo clientes.
+- **Un solo dominio.** Robot, mini aplicaciones y panel administrativo consumen la misma interfaz de programación.
+- **Idioma único.** Documentación, mensajes, nombres de tablas, rutas y código en español.
+- **Trazabilidad por defecto.** Todo cambio de estado relevante se audita.
+- **Proveedores sustituibles.** Mapas, almacenamiento y mensajería se encapsulan tras adaptadores.
+
+## 3. Arquitectura general
+
+```mermaid
+flowchart TB
+    subgraph TG[Telegram]
+        U[Usuario]
+        ROB[Robot]
+        MINI[Mini aplicación]
+    end
+    subgraph SRV[Servidor de Cafetur]
+        API[Interfaz de programación]
+        SES[Servicio de sesión]
+        DOM[Lógica de negocio]
+        MED[Servicio de medios]
+        REP[Servicio de reportes]
+    end
+    BD[(Base de datos)]
+    ARC[(Almacén de archivos)]
+    MAP[OpenStreetMap]
+    U --> ROB --> API
+    U --> MINI --> API
+    API --> SES
+    API --> DOM
+    DOM --> BD
+    DOM --> MED --> ARC
+    REP --> BD
+    MINI --> MAP
+```
+
+## 4. Componentes
+
+| Componente | Responsabilidad |
+|---|---|
+| Robot de Telegram | Menús, botones, formularios conversacionales, notificaciones. |
+| Mini aplicaciones | Galería, mapa y formularios largos; consumen la interfaz de programación. |
+| Interfaz de programación | Punto único de entrada; valida sesión y autorización. |
+| Servicio de sesión | Vincula el identificador de Telegram con el usuario y resuelve su rol. |
+| Lógica de negocio | Catálogo, publicaciones, solicitudes, validación y estados. |
+| Servicio de medios | Carga, validación y entrega de imágenes. |
+| Servicio de reportes | Consultas agregadas por rango de fechas. |
+| Base de datos | Persistencia relacional. |
+| Almacén de archivos | Imágenes y documentos. |
+
+## 5. Pila tecnológica propuesta
+
+| Capa | Tecnología | Motivo |
+|---|---|---|
+| Lenguaje | Python 3.12 | Ecosistema maduro para robots y servidores. |
+| Servidor | FastAPI | Rápido, tipado y con documentación automática. |
+| Robot | aiogram 3 | Asíncrono y alineado con Telegram. |
+| Base de datos | PostgreSQL 16 | Relacional, sólida, con tipos y restricciones. |
+| Acceso a datos | SQLAlchemy 2 + Alembic | Modelo claro y migraciones versionadas. |
+| Caché y colas | Redis | Sesiones temporales y tareas diferidas. |
+| Contenedores | Docker + Compose | Entornos reproducibles. |
+| Pruebas | pytest + httpx | Pruebas unitarias y de integración. |
+
+> Pila ratificada en [`DECISIONES_ARQUITECTURA.md`](DECISIONES_ARQUITECTURA.md). Puede sustituirse manteniendo los principios de la sección 2.
+
+## 6. Integración con Telegram
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant R as Robot
+    participant S as Servidor
+    participant P as Prestador
+    participant A as Administrador
+    U->>R: solicitud de reserva
+    R->>S: crear solicitud
+    S-->>U: número de radicado
+    S->>P: notificación
+    alt prestador de confianza
+        S->>U: aceptada automáticamente
+        S->>A: aviso para moderación
+    else prestador normal
+        P->>S: aceptar o rechazar con motivo
+        S-->>U: resultado
+    end
+```
+
+- El robot recibe la actualización de Telegram, verifica la firma y delega en el servidor.
+- Las acciones sensibles exigen confirmación explícita.
+- Las notificaciones se envían por el robot; si falla el envío, se reintenta.
+
+## 7. Seguridad y autorización
+
+```mermaid
+flowchart LR
+    T[Identificador de Telegram] --> F[Verificar firma de Telegram]
+    F --> US[Buscar usuario]
+    US --> RO[Resolver rol]
+    RO --> AU[Autorizar acción]
+    AU -->|permitido| EJ[Ejecutar]
+    AU -->|denegado| ER[Rechazar y registrar]
+```
+
+- Cada petición se autentica con la identidad de Telegram verificada.
+- La autorización se evalúa por rol y por propiedad del recurso.
+- Los secretos se guardan fuera del repositorio.
+- Se registran intentos denegados para auditoría.
+
+## 8. Mini aplicaciones
+
+```mermaid
+flowchart LR
+    MINI[Mini aplicación] --> API[Interfaz de programación]
+    API --> SES[Servicio de sesión]
+    API --> DOM[Lógica de negocio]
+    MINI --> MAP[OpenStreetMap]
+```
+
+- Se usan cuando la experiencia lo requiere: galería, mapa y formularios largos.
+- No replican reglas de negocio; toda validación ocurre en el servidor.
+- Se comunican mediante la misma interfaz de programación del robot.
+
+## 9. Mapas
+
+- **Base obligatoria:** enlace de ubicación que abre en Telegram o en la aplicación de mapas del dispositivo.
+- **Mejora:** mapa interactivo con OpenStreetMap dentro de una mini aplicación.
+- **Atribución:** «© colaboradores de OpenStreetMap», enlazando a `https://www.openstreetmap.org/copyright`, e indicando la licencia ODbL.
+- **Límites:** el servidor público de mosaicos es de mejor esfuerzo; no admite tráfico comercial intensivo ni descarga masiva. Si Cafetur crece, se autoalojan los mosaicos o se contrata un proveedor.
+- **Adaptador:** la dirección del proveedor de mosaicos se configura, no se codifica en el cliente.
+
+## 10. Flujo de validación de publicaciones
+
+```mermaid
+sequenceDiagram
+    participant P as Prestador
+    participant S as Servidor
+    participant A as Administrador
+    P->>S: enviar publicación
+    S->>S: validar campos y duplicados
+    alt datos válidos
+        S->>A: notificar pendiente
+        A->>S: aprobar o rechazar con motivo
+        S-->>P: notificar resultado
+        S->>S: registrar transición
+    else datos inválidos
+        S-->>P: devolver errores
+    end
+```
+
+## 11. Despliegue
+
+```mermaid
+flowchart LR
+    DEV[Desarrollo] --> REP[Repositorio]
+    REP --> CI[Integración continua]
+    CI --> IMG[Imágenes de contenedor]
+    IMG --> APP[Servidor de aplicación]
+    IMG --> ROB[Proceso del robot]
+    APP --> BD[(Base de datos)]
+    APP --> ARC[(Almacén de archivos)]
+    ROB --> APP
+```
+
+- **Desarrollo:** contenedores locales con Compose.
+- **Producción:** un servidor de aplicación, un proceso de robot y una base de datos administrada.
+- **Migraciones:** se aplican antes de iniciar la nueva versión.
+- **Copias de seguridad:** diarias de la base de datos y del almacén de archivos.
+
+## 12. Requisitos no funcionales
+
+| Categoría | Requisito |
+|---|---|
+| Idioma | Interfaz y mensajes en español. |
+| Rendimiento | Respuesta menor a 1 segundo en consultas de catálogo. |
+| Disponibilidad | Servicio continuo; notificaciones reintentables. |
+| Seguridad | Autorización en el servidor y secretos fuera del repositorio. |
+| Privacidad | Mínima recolección de datos y acceso autorizado. |
+| Observabilidad | Registro de errores y de transiciones de estado. |
+| Mantenibilidad | Módulos por dominio, migraciones versionadas y pruebas. |
+
+## 13. Plan y asuntos abiertos
+
+El plan de incrementos y el registro de asuntos abiertos están en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md). Las decisiones de arquitectura ratificadas están en [`DECISIONES_ARQUITECTURA.md`](DECISIONES_ARQUITECTURA.md).

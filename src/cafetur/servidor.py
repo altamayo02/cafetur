@@ -1,0 +1,58 @@
+"""Servidor de Cafetur con la interfaz de programación y el webhook del robot."""
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from .base_datos import crear_fabrica_sesiones, crear_motor
+from .configuracion import obtener_configuracion
+from .registro import configurar_registro
+from .robot.principal import crear_robot
+from .rutas import salud, telegram
+
+registro = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def ciclo_vida(app: FastAPI):
+    """Prepara la configuración, el motor de base de datos y el robot."""
+    config = obtener_configuracion()
+    configurar_registro(config.nivel_registro)
+    app.state.configuracion = config
+
+    motor = crear_motor(config)
+    app.state.motor = motor
+    app.state.fabrica_sesiones = crear_fabrica_sesiones(motor)
+
+    registro.info("Cafetur iniciado en entorno %s", config.entorno)
+
+    if config.token_telegram_configurado:
+        robot, despachador = crear_robot(config)
+        app.state.robot = robot
+        app.state.despachador = despachador
+        registro.info("Robot de Telegram configurado")
+
+    try:
+        yield
+    finally:
+        robot = getattr(app.state, "robot", None)
+        if robot is not None:
+            await robot.session.close()
+        await motor.dispose()
+
+
+def crear_aplicacion() -> FastAPI:
+    """Crea la aplicación de FastAPI."""
+    aplicacion = FastAPI(
+        title="Cafetur",
+        description="Plataforma de promoción turística del Eje Cafetero.",
+        version="0.1.0",
+        lifespan=ciclo_vida,
+    )
+    aplicacion.include_router(salud.router)
+    aplicacion.include_router(telegram.router)
+    return aplicacion
+
+
+app = crear_aplicacion()

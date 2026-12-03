@@ -1,0 +1,37 @@
+# Cafetur — Evidencias del uso de agentes
+
+## 1. Propósito
+
+Dejar constancia verificable del uso de agentes de inteligencia artificial en el proyecto, conforme a lo exigido en la definición del proyecto.
+
+## 2. Reglas
+
+- Cada uso relevante se registra como una fila.
+- La validación la realiza siempre una persona; no se registra como validado lo que no se revisó.
+- Se describe el contexto suficiente para reproducir la tarea.
+- No se incluyen datos personales ni secretos.
+
+## 3. Estructura del registro
+
+| Campo | Descripción |
+|---|---|
+| Identificador del agente | Nombre o código del agente. |
+| Fecha | Cuándo se realizó la tarea. |
+| Tarea asignada | Qué se le pidió. |
+| Contexto suministrado | Documentos e instrucciones entregados. |
+| Resultado obtenido | Qué produjo el agente. |
+| Validación del estudiante | Qué se aceptó, corrigió o rechazó. |
+| Evidencia | Enlace o ruta al artefacto resultante. |
+
+## 4. Registro
+
+| Identificador del agente | Fecha | Tarea asignada | Contexto suministrado | Resultado obtenido | Validación del estudiante | Evidencia |
+|---|---|---|---|---|---|---|
+| OpenCode — agente de especificación | 2026-12-03 | Redactar especificaciones funcional y técnica, modelo de datos, decisiones y plan | `docs/NEGOCIO.md` y decisiones acordadas en conversación | Documentos de especificación, modelo, decisiones y plan, con diagramas en Mermaid | Pendiente de validación del estudiante | `docs/ESPECIFICACION_FUNCIONAL.md`, `docs/ESPECIFICACION_TECNICA.md`, `docs/MODELO_DE_DATOS.md`, `docs/DECISIONES_ARQUITECTURA.md`, `docs/PLAN_DESARROLLO.md` |
+| OpenCode — agente de codificación | 2026-12-03 | Implementar el incremento 0 (cimientos) | Plan de desarrollo, especificación técnica y modelo de datos | Servidor FastAPI con `/` y `/salud`, migración inicial de municipios, robot de Telegram, pruebas y contenedores | Pendiente de validación del estudiante | `src/`, `migraciones/`, `pruebas/`, `compose.yaml` |
+
+## 5. Enlaces
+
+- Especificación funcional: [`ESPECIFICACION_FUNCIONAL.md`](ESPECIFICACION_FUNCIONAL.md)
+- Especificación técnica: [`ESPECIFICACION_TECNICA.md`](ESPECIFICACION_TECNICA.md)
+- Decisiones de arquitectura: [`DECISIONES_ARQUITECTURA.md`](DECISIONES_ARQUITECTURA.md)

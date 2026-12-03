@@ -1,0 +1,38 @@
+"""Configuración de Cafetur, leída de variables de entorno."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Configuracion(BaseSettings):
+    """Valores de configuración con prefijo CAFETUR_ y archivo .env opcional."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="CAFETUR_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    nombre_aplicacion: str = "Cafetur"
+    entorno: str = "desarrollo"
+    base_datos: str = "sqlite+aiosqlite:///./cafetur.db"
+    nivel_registro: str = "INFO"
+    token_telegram: str = ""
+    secreto_webhook: str = ""
+    url_publica: str = "http://localhost:8000"
+
+    @property
+    def es_produccion(self) -> bool:
+        return self.entorno.lower() == "produccion"
+
+    @property
+    def token_telegram_configurado(self) -> bool:
+        return bool(self.token_telegram.strip())
+
+
+@lru_cache
+def obtener_configuracion() -> Configuracion:
+    """Devuelve la configuración vigente. El resultado se conserva en memoria."""
+    return Configuracion()
