@@ -1,12 +1,16 @@
 """Pruebas de los textos y botones del catálogo en el robot."""
 
+from datetime import date
+
 from cafetur.esquemas.catalogo import (
     ContactoResumen,
+    EventoResumen,
     MunicipioDetalle,
     PublicacionDetalle,
 )
 from cafetur.robot.catalogo import (
     _identificador,
+    _vista_agenda,
     _vista_municipio,
     _vista_publicacion,
 )
@@ -87,6 +91,50 @@ def test_vista_municipio_sin_publicaciones():
 
     assert "todavía no tiene publicaciones publicadas" in texto
     assert teclado.inline_keyboard[-1][0].callback_data == "menu"
+
+
+def _evento(identificador: int, nombre: str = "Feria de Manizales", **cambios) -> EventoResumen:
+    datos = {
+        "identificador": identificador,
+        "tipo": "evento",
+        "nombre": nombre,
+        "municipio_id": 1,
+        "municipio": "Manizales",
+        "fecha_inicio": date(2026, 12, 20),
+        "fecha_fin": date(2026, 12, 25),
+        "lugar": "Plaza de Toros",
+    }
+    datos.update(cambios)
+    return EventoResumen(**datos)
+
+
+def test_vista_agenda_usa_solo_el_nombre_en_los_botones():
+    texto, teclado = _vista_agenda([_evento(11)])
+
+    assert "📅 20/12/2026 al 25/12/2026 · Manizales" in texto
+    assert "📍 Plaza de Toros" in texto
+    boton = teclado.inline_keyboard[0][0]
+    assert boton.text == "Feria de Manizales"
+    assert boton.callback_data == "publicacion:11"
+    assert teclado.inline_keyboard[-1][0].callback_data == "menu"
+
+
+def test_vista_agenda_avisa_cuando_hay_mas_eventos():
+    eventos = [_evento(identificador) for identificador in range(1, 22)]
+    texto, teclado = _vista_agenda(eventos)
+
+    assert len(teclado.inline_keyboard) == 21
+    assert "Hay más eventos próximos publicados" in texto
+
+
+def test_vista_agenda_recorta_nombres_largos_en_los_botones():
+    nombre = "Festival " + "de la montaña " * 8
+    _, teclado = _vista_agenda([_evento(3, nombre=nombre)])
+
+    boton = teclado.inline_keyboard[0][0]
+    assert len(boton.text) == 64
+    assert boton.text.endswith("…")
+    assert "  " not in boton.text
 
 
 def test_identificador_de_boton():

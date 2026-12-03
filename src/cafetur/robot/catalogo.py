@@ -16,7 +16,7 @@ from aiogram.types import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ..esquemas.catalogo import MunicipioDetalle, PublicacionDetalle
+from ..esquemas.catalogo import EventoResumen, MunicipioDetalle, PublicacionDetalle
 from ..servicios import catalogo
 from .manejadores import enviar_menu
 
@@ -90,6 +90,16 @@ def _identificador(datos: str | None, prefijo: str) -> int | None:
         return None
 
 
+def _etiqueta(valor: str | None, limite: int = 64) -> str:
+    """Recorta el texto de un botón; Telegram no interpreta HTML en la etiqueta."""
+    if not valor:
+        return ""
+    limpio = " ".join(valor.split())
+    if len(limpio) > limite:
+        limpio = limpio[: limite - 1].rstrip() + "…"
+    return limpio
+
+
 def _boton_volver(destino: str, texto: str) -> list[InlineKeyboardButton]:
     return [InlineKeyboardButton(text=texto, callback_data=destino)]
 
@@ -117,7 +127,7 @@ def _vista_municipio(detalle: MunicipioDetalle) -> tuple[str, InlineKeyboardMark
             botones.append(
                 [
                     InlineKeyboardButton(
-                        text=publicacion.nombre[:60],
+                        text=_etiqueta(publicacion.nombre, 60),
                         callback_data=f"publicacion:{publicacion.identificador}",
                     )
                 ]
@@ -202,6 +212,34 @@ def _vista_publicacion(
     return "\n".join(lineas), InlineKeyboardMarkup(inline_keyboard=botones)
 
 
+def _vista_agenda(eventos: list[EventoResumen]) -> tuple[str, InlineKeyboardMarkup]:
+    """Construye el texto y los botones de la agenda de eventos."""
+    lineas = ["<b>Agenda de eventos</b>"]
+    botones: list[list[InlineKeyboardButton]] = []
+    for evento in eventos[:LIMITE_BOTONES]:
+        cuando = _fecha(evento.fecha_inicio.isoformat())
+        if evento.fecha_fin:
+            cuando += f" al {_fecha(evento.fecha_fin.isoformat())}"
+        lineas.append(f"\n<b>{_texto(evento.nombre, 160)}</b>")
+        lineas.append(f"📅 {cuando} · {_texto(evento.municipio, 120)}")
+        if evento.lugar:
+            lineas.append(f"📍 {_texto(evento.lugar, 160)}")
+        botones.append(
+            [
+                InlineKeyboardButton(
+                    text=_etiqueta(evento.nombre),
+                    callback_data=f"publicacion:{evento.identificador}",
+                )
+            ]
+        )
+
+    if len(eventos) > LIMITE_BOTONES:
+        lineas.append("\nHay más eventos próximos publicados.")
+
+    botones.append(_boton_volver("menu", "🏠 Menú principal"))
+    return "\n".join(lineas), InlineKeyboardMarkup(inline_keyboard=botones)
+
+
 def crear_router_catalogo(fabrica_sesiones: FabricaSesiones) -> Router:
     """Crea el router que permite explorar el catálogo desde Telegram."""
     router = Router(name="catalogo")
@@ -242,30 +280,8 @@ def crear_router_catalogo(fabrica_sesiones: FabricaSesiones) -> Router:
             )
             return
 
-        lineas = ["<b>Agenda de eventos</b>"]
-        botones: list[list[InlineKeyboardButton]] = []
-        for evento in eventos[:LIMITE_BOTONES]:
-            cuando = _fecha(evento.fecha_inicio.isoformat())
-            if evento.fecha_fin:
-                cuando += f" al {_fecha(evento.fecha_fin.isoformat())}"
-            lineas.append(f"\n<b>{_texto(evento.nombre, 160)}</b>")
-            lineas.append(f"📅 {cuando} · {_texto(evento.municipio, 120)}")
-            if evento.lugar:
-                lineas.append(f"📍 {_texto(evento.lugar, 160)}")
-            botones.append(
-                [
-                    InlineKeyboardButton(
-                        text=f"{evento.nombre[:35]} · {cuando}"[:64],
-                        callback_data=f"publicacion:{evento.identificador}",
-                    )
-                ]
-            )
-
-        botones.append(_boton_volver("menu", "🏠 Menú principal"))
-        await mensaje.answer(
-            "\n".join(lineas),
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=botones),
-        )
+        texto, teclado = _vista_agenda(eventos)
+        await mensaje.answer(texto, reply_markup=teclado)
 
     async def mostrar_municipio(mensaje: Message, identificador: int) -> None:
         async with fabrica_sesiones() as sesion:
