@@ -13,13 +13,14 @@ from ..configuracion import Configuracion, obtener_configuracion
 from ..registro import configurar_registro
 from .catalogo import crear_router_catalogo
 from .manejadores import crear_router_principal
+from .prestadores import crear_router_prestadores
 
 registro = logging.getLogger(__name__)
 
 
 def crear_robot(
     config: Configuracion,
-    fabrica_sesiones: async_sessionmaker[AsyncSession] | None = None,
+    fabrica_sesiones: async_sessionmaker[AsyncSession],
 ) -> tuple[Bot, Dispatcher]:
     """Crea el robot y el despachador con los manejadores registrados."""
     robot = Bot(
@@ -27,9 +28,9 @@ def crear_robot(
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     despachador = Dispatcher()
-    despachador.include_router(crear_router_principal())
-    if fabrica_sesiones is not None:
-        despachador.include_router(crear_router_catalogo(fabrica_sesiones))
+    despachador.include_router(crear_router_principal(config, fabrica_sesiones))
+    despachador.include_router(crear_router_prestadores(config, fabrica_sesiones))
+    despachador.include_router(crear_router_catalogo(fabrica_sesiones))
     return robot, despachador
 
 
@@ -70,7 +71,10 @@ def configurar_webhook() -> None:
 
 
 async def _registrar_webhook(config: Configuracion) -> None:
-    robot, _ = crear_robot(config)
+    robot = Bot(
+        token=config.token_telegram,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
     try:
         direccion = f"{config.url_publica.rstrip('/')}/telegram/webhook"
         await robot.set_webhook(direccion, secret_token=config.secreto_webhook)

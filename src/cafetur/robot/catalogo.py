@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..esquemas.catalogo import EventoResumen, MunicipioDetalle, PublicacionDetalle
 from ..servicios import catalogo
-from .manejadores import enviar_menu
 
 registro = logging.getLogger(__name__)
 
@@ -339,13 +338,6 @@ def crear_router_catalogo(fabrica_sesiones: FabricaSesiones) -> Router:
         mensaje = _destino(callback)
         if mensaje is not None:
             await mostrar_agenda(mensaje)
-
-    @router.callback_query(F.data == "menu")
-    async def callback_menu(callback: CallbackQuery) -> None:
-        await callback.answer()
-        mensaje = _destino(callback)
-        if mensaje is not None:
-            await enviar_menu(mensaje)
 
     @router.callback_query(F.data.startswith("municipio:"))
     async def callback_municipio(callback: CallbackQuery) -> None:

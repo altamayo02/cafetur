@@ -50,7 +50,8 @@ flowchart TB
 | Robot de Telegram | Menús, botones, formularios conversacionales, notificaciones. |
 | Mini aplicaciones | Galería, mapa y formularios largos; consumen la interfaz de programación. |
 | Interfaz de programación | Punto único de entrada; valida sesión y autorización. |
-| Servicio de sesión | Vincula el identificador de Telegram con el usuario y resuelve su rol. |
+| Servicio de sesión | Vincula el identificador de Telegram con el usuario y resuelve su rol; valida la firma de las mini aplicaciones. |
+| Control de acceso | Matriz de capacidades por rol y verificación de propiedad de los recursos. |
 | Lógica de negocio | Catálogo, publicaciones, solicitudes, validación y estados. |
 | Servicio de medios | Carga, validación y entrega de imágenes. |
 | Servicio de reportes | Consultas agregadas por rango de fechas. |
@@ -111,7 +112,9 @@ flowchart LR
 ```
 
 - Cada petición se autentica con la identidad de Telegram verificada.
-- La autorización se evalúa por rol y por propiedad del recurso.
+- En el robot, la identidad es el identificador de Telegram del remitente. En las mini aplicaciones, el cliente envía `initData` firmado y el servidor verifica la firma HMAC-SHA256 con el token del robot.
+- La autorización se evalúa por rol y por propiedad del recurso. La matriz de capacidades vive en `permisos.py` y los servicios la consultan antes de actuar; la interfaz solo refleja lo permitido.
+- El administrador se designa con `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`; nadie más puede aprobar prestadores.
 - Los secretos se guardan fuera del repositorio.
 - Se registran intentos denegados para auditoría.
 

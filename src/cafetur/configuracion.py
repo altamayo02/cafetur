@@ -22,6 +22,7 @@ class Configuracion(BaseSettings):
     token_telegram: str = ""
     secreto_webhook: str = ""
     url_publica: str = "http://localhost:8000"
+    identificador_administrador: int = 0
 
     @property
     def es_produccion(self) -> bool:

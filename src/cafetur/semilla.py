@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .base_datos import crear_fabrica_sesiones, crear_motor
 from .configuracion import Configuracion, obtener_configuracion
@@ -20,8 +21,10 @@ from .modelos import (
     Evento,
     Imagen,
     Municipio,
+    Prestador,
     Publicacion,
     Ruta,
+    Usuario,
 )
 from .registro import configurar_registro
 from .utilidades.texto import normalizar_texto
@@ -141,6 +144,71 @@ def _evento(
     )
 
 
+async def _sembrar_prestadores_demo(sesion: AsyncSession) -> None:
+    """Crea cuentas de demostración y asigna el hotel a un prestador aprobado."""
+    existe = await sesion.scalar(
+        select(Usuario.identificador).where(Usuario.identificador_telegram == 900000001)
+    )
+    if existe is not None:
+        print("Las cuentas de prestador de demostración ya existen.")
+        return
+
+    manizales = await sesion.scalar(
+        select(Municipio).where(Municipio.nombre_normalizado == "manizales")
+    )
+    villamaria = await sesion.scalar(
+        select(Municipio).where(Municipio.nombre_normalizado == "villamaria")
+    )
+    if manizales is None or villamaria is None:
+        print("No se encontraron los municipios para las cuentas de demostración.")
+        return
+
+    aprobado = Usuario(
+        identificador_telegram=900000001,
+        nombre="Prestador de demostración",
+        rol="prestador",
+        estado="activo",
+    )
+    pendiente = Usuario(
+        identificador_telegram=900000002,
+        nombre="Solicitante de demostración",
+        rol="visitante",
+        estado="activo",
+    )
+    sesion.add_all([aprobado, pendiente])
+    await sesion.flush()
+
+    prestador_aprobado = Prestador(
+        usuario_id=aprobado.identificador,
+        municipio_id=villamaria.identificador,
+        nombre_negocio="Hotel Termales El Otoño",
+        nombre_negocio_normalizado=normalizar_texto("Hotel Termales El Otoño"),
+        estado="aprobado",
+        confianza=True,
+    )
+    prestador_pendiente = Prestador(
+        usuario_id=pendiente.identificador,
+        municipio_id=manizales.identificador,
+        nombre_negocio="Café de la Plaza",
+        nombre_negocio_normalizado=normalizar_texto("Café de la Plaza"),
+        estado="pendiente",
+        confianza=False,
+    )
+    sesion.add_all([prestador_aprobado, prestador_pendiente])
+    await sesion.flush()
+
+    hotel = await sesion.scalar(
+        select(Publicacion).where(
+            Publicacion.nombre_normalizado == normalizar_texto("Hotel Termales El Otoño")
+        )
+    )
+    if hotel is not None and hotel.prestador_id is None:
+        hotel.prestador = prestador_aprobado
+
+    await sesion.commit()
+    print("Cuentas de demostración: 1 prestador aprobado y 1 solicitud pendiente.")
+
+
 async def _sembrar(config: Configuracion) -> None:
     motor = crear_motor(config)
     fabrica_sesiones = crear_fabrica_sesiones(motor)
@@ -149,7 +217,8 @@ async def _sembrar(config: Configuracion) -> None:
         async with fabrica_sesiones() as sesion:
             ya_hay_datos = await sesion.scalar(select(func.count()).select_from(Municipio))
             if ya_hay_datos:
-                print("Ya existen datos en la base. No se modificó nada.")
+                print("Ya existen datos en la base. No se modificó el catálogo.")
+                await _sembrar_prestadores_demo(sesion)
                 return
 
             manizales = Municipio(
@@ -442,6 +511,7 @@ async def _sembrar(config: Configuracion) -> None:
 
             print(f"Datos sembrados: {len(publicaciones)} publicaciones.")
             print("Los contactos e imágenes son ilustrativos para la demostración.")
+            await _sembrar_prestadores_demo(sesion)
     finally:
         await motor.dispose()
 

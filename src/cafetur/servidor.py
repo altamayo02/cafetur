@@ -9,7 +9,7 @@ from .base_datos import crear_fabrica_sesiones, crear_motor
 from .configuracion import obtener_configuracion
 from .registro import configurar_registro
 from .robot.principal import crear_robot
-from .rutas import catalogo, salud, telegram
+from .rutas import catalogo, identidad, salud, telegram
 
 registro = logging.getLogger(__name__)
 
@@ -52,6 +52,7 @@ def crear_aplicacion() -> FastAPI:
     )
     aplicacion.include_router(salud.router)
     aplicacion.include_router(catalogo.router)
+    aplicacion.include_router(identidad.router)
     aplicacion.include_router(telegram.router)
     return aplicacion
 

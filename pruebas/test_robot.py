@@ -8,21 +8,31 @@ from cafetur.configuracion import Configuracion
 from cafetur.robot.principal import crear_robot
 
 
+def _fabrica():
+    motor = create_async_engine("sqlite+aiosqlite:///:memory:")
+    return motor, async_sessionmaker(motor)
+
+
 def test_crear_robot_registra_manejadores() -> None:
     config = Configuracion(token_telegram="123456:ABCDEF")
-    robot, despachador = crear_robot(config)
+    motor, fabrica_sesiones = _fabrica()
+    robot, despachador = crear_robot(config, fabrica_sesiones)
 
     try:
         nombres = {ruta.name for ruta in despachador.sub_routers}
-        assert "principal" in nombres
+        assert {"principal", "prestadores", "catalogo"} <= nombres
     finally:
-        asyncio.run(robot.session.close())
+
+        async def cerrar() -> None:
+            await robot.session.close()
+            await motor.dispose()
+
+        asyncio.run(cerrar())
 
 
 def test_crear_robot_registra_catalogo() -> None:
     config = Configuracion(token_telegram="123456:ABCDEF")
-    motor = create_async_engine("sqlite+aiosqlite:///:memory:")
-    fabrica_sesiones = async_sessionmaker(motor)
+    motor, fabrica_sesiones = _fabrica()
     robot, despachador = crear_robot(config, fabrica_sesiones)
 
     try:

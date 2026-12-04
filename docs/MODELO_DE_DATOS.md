@@ -32,15 +32,19 @@ erDiagram
         texto rol
         texto estado
         fecha creado_en
+        fecha actualizado_en
     }
     PRESTADOR {
         entero identificador PK
-        entero usuario_id FK
+        entero usuario_id FK, UK
         entero municipio_id FK
         texto nombre_negocio
+        texto nombre_negocio_normalizado
         texto estado
         booleano confianza
+        texto motivo_rechazo
         fecha creado_en
+        fecha actualizado_en
     }
     MUNICIPIO {
         entero identificador PK
@@ -166,9 +170,10 @@ erDiagram
 | Restricción | Campos |
 |---|---|
 | Usuario único por Telegram | `USUARIO.identificador_telegram` |
+| Una cuenta por usuario | `PRESTADOR.usuario_id` |
 | Municipio único | `MUNICIPIO.nombre` normalizado |
 | Categoría única | `CATEGORIA.nombre` normalizado |
-| Negocio único por municipio | `(PRESTADOR.municipio_id, PRESTADOR.nombre_negocio)` normalizado |
+| Negocio único por municipio | `(PRESTADOR.municipio_id, PRESTADOR.nombre_negocio_normalizado)` |
 | Publicación única por municipio | `(PUBLICACION.municipio_id, PUBLICACION.nombre)` normalizado |
 | Radicado único | `SOLICITUD.radicado` |
 
@@ -180,6 +185,7 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 |---|---|
 | `PUBLICACION(estado, municipio_id)` | Consultas del catálogo público. |
 | `PUBLICACION(prestador_id, estado)` | Panel del prestador. |
+| `PRESTADOR(estado)` | Bandeja de solicitudes de cuenta. |
 | `SOLICITUD(publicacion_id, estado)` | Bandeja de solicitudes. |
 | `SOLICITUD(usuario_id, creado_en)` | Historial del visitante. |
 | `IMAGEN(publicacion_id, orden)` | Orden de la galería. |
@@ -192,6 +198,8 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 - `SOLICITUD.cantidad_personas` debe ser mayor que cero.
 - `SOLICITUD.vence_en` se calcula como 48 horas antes de `fecha_deseada`.
 - `PRESTADOR.confianza` solo lo modifica el administrador.
+- Un `PRESTADOR` rechazado debe registrar `motivo_rechazo`; al reenviar la solicitud se limpia el motivo.
+- Un `PRESTADOR` aprobado no puede volver a solicitar cuenta; sus datos se editan desde su perfil.
 - Borrar una categoría en uso está bloqueado; se exige reasignación.
 - Borrar un usuario conserva su historial mediante baja lógica.
 

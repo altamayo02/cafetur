@@ -57,7 +57,7 @@ flowchart LR
 | Consultar ficha, ubicación y datos de contacto | ✅ | ✅ | ✅ |
 | Enviar solicitud de información | ✅ | ✅ | ✅ |
 | Enviar solicitud de reserva | ✅ | ✅ | ✅ |
-| Solicitar cuenta de prestador | — | ✅ | ✅ |
+| Solicitar cuenta de prestador | ✅ | — | ✅ |
 | Crear y editar sus propias publicaciones | — | ✅ | ✅ |
 | Cargar y retirar imágenes de sus publicaciones | — | ✅ | ✅ |
 | Aprobar o rechazar cuentas de prestador | — | — | ✅ |
@@ -69,6 +69,8 @@ flowchart LR
 | Consultar reportes operativos | — | — | ✅ |
 
 Toda autorización se valida en el servidor; la interfaz nunca es la única barrera. El prestador solo accede a registros de su propiedad.
+
+La solicitud de cuenta la hace un visitante, o un administrador que también quiera operar como prestador. Un prestador ya aprobado no la repite.
 
 ## 6. Modelo de estados
 

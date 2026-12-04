@@ -7,7 +7,8 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | Incremento | Estado |
 |---|---|
 | 0 · Cimientos | Implementado y verificado en local. Pendiente de validación del estudiante. |
-| 1 · Catálogo público | Implementado con datos de demostración. Pendiente de validación del estudiante. |
+| 1 · Catálogo público | Validado por el estudiante el 2026-12-03. |
+| 2 · Identidad y prestadores | Implementado con cuentas de demostración. Pendiente de validación del estudiante. |
 
 El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot.
 
@@ -35,7 +36,7 @@ Por defecto se usa SQLite (`cafetur.db`), así que no hace falta instalar Postgr
 .venv\Scripts\python -m cafetur.semilla
 ```
 
-El sembrador inserta 13 publicaciones de ejemplo. Si la base ya tiene municipios, no modifica nada. Los teléfonos, correos e imágenes son ilustrativos.
+El sembrador inserta 13 publicaciones de ejemplo. Si la base ya tiene municipios, no modifica el catálogo, pero sí agrega las cuentas de demostración si faltan: un prestador aprobado con el hotel asignado y una solicitud pendiente. Los teléfonos, correos e imágenes son ilustrativos.
 
 También existe el comando `cafetur-sembrar` si el entorno virtual se instaló después de agregar el punto de entrada.
 
@@ -55,14 +56,17 @@ También existe el comando `cafetur-sembrar` si el entorno virtual se instaló d
 | `GET` | `/api/v1/publicaciones/{identificador}` | Ficha completa: imágenes, contactos y detalle por tipo. |
 | `GET` | `/api/v1/eventos` | Eventos publicados vigentes o futuros, ordenados por fecha. |
 | `GET` | `/api/v1/categorias` | Categorías activas. |
+| `GET` | `/api/v1/yo` | Cuenta, rol y capacidades del usuario autenticado. |
+| `POST` | `/api/v1/prestadores/solicitud` | Solicitud de cuenta de prestador del usuario autenticado. |
 | `POST` | `/telegram/webhook` | Actualizaciones de Telegram en producción. |
 
-La documentación interactiva queda en `http://localhost:8000/docs`.
+Las rutas de identidad exigen la cabecera `X-Telegram-Init-Data` con los datos firmados que entrega una mini aplicación de Telegram. Sin firma válida responden `401`. La documentación interactiva queda en `http://localhost:8000/docs`.
 
 ## Robot de Telegram
 
 1. Copia `.env.example` a `.env` y completa `CAFETUR_TOKEN_TELEGRAM` con el token que entrega BotFather.
-2. En desarrollo, recibe actualizaciones por sondeo:
+2. Para aprobar solicitudes de prestador, envía `/cuenta` al robot, copia el identificador de Telegram que aparece y guárdalo en `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`. Sin este valor no hay administrador y las solicitudes no se pueden aprobar.
+3. En desarrollo, recibe actualizaciones por sondeo:
 
 ```powershell
 .venv\Scripts\cafetur-robot
@@ -74,13 +78,19 @@ Comandos y acciones:
 
 | Acción | Resultado |
 |---|---|
-| `/inicio` o `/start` | Menú principal con botones. |
+| `/inicio` o `/start` | Menú principal con botones, adaptado al rol. |
 | `/destinos` | Municipios con publicaciones; al elegir uno se ven sus atractivos, establecimientos, rutas y eventos. |
 | `/agenda` o `/eventos` | Próximos eventos con fecha, lugar y acceso al detalle. |
-| `/ayuda` | Lista de comandos. |
+| `/cuenta` | Rol, identificador de Telegram y estado de la cuenta de prestador. |
+| `/prestador` | Solicitar una cuenta de prestador; pide municipio y nombre del negocio. |
+| `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
+| `/cancelar` | Cancelar una solicitud o un rechazo en curso. |
+| `/ayuda` | Lista de comandos según el rol. |
 | `/salud` | Confirma que el robot está operativo. |
 
 Las fichas muestran descripción, horarios o servicios cuando existen, dirección, enlace a OpenStreetMap, contactos e imagen si la publicación tiene una URL válida.
+
+El flujo de prestador valida el nombre del negocio (único por municipio, normalizado), avisa al administrador y le permite aprobar o rechazar con motivo. El solicitante recibe el resultado por el mismo robot. Toda la autorización se evalúa en el servidor con la matriz de permisos.
 
 ### Webhook para producción
 
@@ -125,10 +135,11 @@ src/cafetur/
 ├── base_datos.py
 ├── modelos/          Entidades y herencia por tipo de publicación
 ├── esquemas/         Contratos de respuesta
-├── servicios/        Consultas del catálogo
-├── rutas/            Salud, catálogo y webhook
-├── robot/            Comandos, botones y exploración desde Telegram
+├── servicios/        Catálogo, identidad y validación de sesión
+├── rutas/            Salud, catálogo, identidad y webhook
+├── robot/            Comandos, botones, exploración y cuentas de prestador
 ├── utilidades/       Normalización de texto
+├── permisos.py       Matriz de capacidades por rol
 ├── semilla.py        Datos de demostración
 └── servidor.py
 migraciones/          Migraciones de Alembic
@@ -141,6 +152,7 @@ docs/                 Especificaciones, decisiones y plan
 - Todo el proyecto está en español: documentación, mensajes, rutas, tablas e identificadores.
 - Los municipios sin publicaciones publicadas y el contenido de municipios inactivos no aparecen en el catálogo.
 - Las imágenes sembradas son marcadores de posición; la carga y validación de imágenes reales corresponde a un incremento posterior.
+- El rol de administrador se resuelve por `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`; un administrador también puede solicitar cuenta de prestador.
 
 ## Documentación
 

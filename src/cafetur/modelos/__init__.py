@@ -5,7 +5,9 @@ from .categoria import Categoria
 from .contacto import Contacto
 from .imagen import Imagen
 from .municipio import Municipio
+from .prestador import Prestador
 from .publicacion import Atractivo, Establecimiento, Evento, Publicacion, Ruta
+from .usuario import Usuario
 
 __all__ = [
     "Atractivo",
@@ -17,6 +19,8 @@ __all__ = [
     "Imagen",
     "ModeloConFechas",
     "Municipio",
+    "Prestador",
     "Publicacion",
     "Ruta",
+    "Usuario",
 ]

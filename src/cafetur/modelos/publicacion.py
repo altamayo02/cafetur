@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Date,
@@ -22,6 +23,9 @@ from .contacto import Contacto
 from .imagen import Imagen
 from .municipio import Municipio
 
+if TYPE_CHECKING:
+    from .prestador import Prestador
+
 
 class Publicacion(ModeloConFechas, Base):
     """Registro central del catálogo. Su tipo determina el detalle asociado."""
@@ -35,6 +39,7 @@ class Publicacion(ModeloConFechas, Base):
         ),
         Index("ix_publicacion_estado_municipio", "estado", "municipio_id"),
         Index("ix_publicacion_categoria", "categoria_id"),
+        Index("ix_publicacion_prestador_estado", "prestador_id", "estado"),
     )
 
     identificador: Mapped[int] = mapped_column(primary_key=True)
@@ -44,6 +49,9 @@ class Publicacion(ModeloConFechas, Base):
     descripcion: Mapped[str | None] = mapped_column(Text(), nullable=True)
     municipio_id: Mapped[int] = mapped_column(ForeignKey("municipio.identificador"), nullable=False)
     categoria_id: Mapped[int] = mapped_column(ForeignKey("categoria.identificador"), nullable=False)
+    prestador_id: Mapped[int | None] = mapped_column(
+        ForeignKey("prestador.identificador", ondelete="SET NULL"), nullable=True
+    )
     estado: Mapped[str] = mapped_column(String(20), nullable=False, default="borrador")
     direccion: Mapped[str | None] = mapped_column(String(200), nullable=True)
     latitud: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
@@ -51,6 +59,7 @@ class Publicacion(ModeloConFechas, Base):
 
     municipio: Mapped[Municipio] = relationship()
     categoria: Mapped[Categoria] = relationship()
+    prestador: Mapped[Prestador | None] = relationship(back_populates="publicaciones")
     imagenes: Mapped[list[Imagen]] = relationship(
         back_populates="publicacion",
         cascade="all, delete-orphan",
