@@ -31,6 +31,7 @@ from sqlalchemy.pool import StaticPool
 
 from cafetur.configuracion import Configuracion
 from cafetur.modelos import Base, Categoria, Establecimiento, Municipio, Solicitud
+from cafetur.robot import roles
 from cafetur.robot.principal import crear_robot
 from cafetur.servicios import identidad
 
@@ -282,18 +283,24 @@ async def test_visitante_solicita_y_prestador_atiende(tmp_path: Path) -> None:
         await despachador.feed_update(robot, _callback(4, prestador, f"sol:ver:{identificador}"))
         assert any(radicado in texto for texto in _notificaciones(sesion_falsa, PRESTADOR))
 
-        await despachador.feed_update(robot, _callback(5, prestador, f"sol:tomar:{identificador}"))
-        assert any("en revisión" in texto for texto in _notificaciones(sesion_falsa, VISITANTE))
-
         await despachador.feed_update(
-            robot, _callback(6, prestador, f"sol:aceptar:{identificador}")
+            robot, _callback(5, prestador, f"sol:responder_info:{identificador}")
         )
         assert any(
-            "aceptada" in texto.lower() for texto in _notificaciones(sesion_falsa, VISITANTE)
+            "Escribe la respuesta" in texto for texto in _notificaciones(sesion_falsa, PRESTADOR)
+        )
+
+        await despachador.feed_update(
+            robot, _mensaje(6, prestador, "Sí, tenemos habitaciones disponibles en enero.")
+        )
+        assert any(
+            "Respuesta a tu solicitud" in texto and "habitaciones disponibles" in texto
+            for texto in _notificaciones(sesion_falsa, VISITANTE)
         )
 
         actualizada = await _solicitud(fabrica, radicado)
-        assert actualizada.estado == "aceptada"
+        assert actualizada.estado == "respondida"
+        assert actualizada.respuesta == "Sí, tenemos habitaciones disponibles en enero."
     finally:
         await robot.session.close()
         await motor.dispose()
@@ -378,5 +385,53 @@ async def test_autoaceptacion_y_moderacion_desde_el_robot(tmp_path: Path) -> Non
             "confirmada" in texto.lower() for texto in _notificaciones(sesion_falsa, VISITANTE)
         )
     finally:
+        await robot.session.close()
+        await motor.dispose()
+
+
+async def test_admin_cambia_rol_visible(tmp_path: Path) -> None:
+    (
+        motor,
+        _,
+        robot,
+        despachador,
+        sesion_falsa,
+        _,
+        _,
+    ) = await _preparar(tmp_path)
+    administrador = _usuario(ADMINISTRADOR, "Administrador")
+    roles.limpiar_roles_visibles()
+
+    try:
+        await despachador.feed_update(robot, _mensaje(1, administrador, "/rol"))
+        assert any(
+            "Rol visible del robot" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+
+        await despachador.feed_update(robot, _callback(2, administrador, "rol:visitante"))
+        assert any(
+            "actuando como" in texto and "Visitante" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+
+        await despachador.feed_update(robot, _mensaje(3, administrador, "/bandeja"))
+        assert any(
+            "Cambia al rol prestador" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+
+        await despachador.feed_update(robot, _mensaje(4, administrador, "/solicitudes"))
+        assert any(
+            "Mis solicitudes" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+
+        await despachador.feed_update(robot, _callback(5, administrador, "rol:administrador"))
+        await despachador.feed_update(robot, _mensaje(6, administrador, "/solicitudes"))
+        assert any(
+            "Solicitudes · Todas" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+    finally:
+        roles.limpiar_roles_visibles()
         await robot.session.close()
         await motor.dispose()

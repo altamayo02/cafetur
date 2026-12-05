@@ -412,26 +412,62 @@ def test_menu_segun_rol() -> None:
     assert puede_solicitar_cuenta(visitante)
     destinos = {
         boton.callback_data
-        for fila in teclado_principal(visitante).inline_keyboard
+        for fila in teclado_principal(visitante, "visitante").inline_keyboard
         for boton in fila
     }
     assert "prestador:solicitar" in destinos
     assert "prestador:pendientes" not in destinos
-    assert "/prestador" in texto_ayuda(visitante)
+    assert "/prestador" in texto_ayuda(visitante, "visitante")
 
     pendiente = _usuario("visitante", "pendiente")
     assert not puede_solicitar_cuenta(pendiente)
 
     prestador = _usuario("prestador", "aprobado")
     assert not puede_solicitar_cuenta(prestador)
-    assert "/prestador" not in texto_ayuda(prestador)
+    assert "/prestador" not in texto_ayuda(prestador, "prestador")
 
     administrador = _usuario("administrador")
     assert puede_solicitar_cuenta(administrador)
     destinos_admin = {
         boton.callback_data
-        for fila in teclado_principal(administrador, 2).inline_keyboard
+        for fila in teclado_principal(administrador, "administrador", 2).inline_keyboard
         for boton in fila
     }
     assert "prestador:pendientes" in destinos_admin
-    assert "/pendientes" in texto_ayuda(administrador)
+    assert "/pendientes" in texto_ayuda(administrador, "administrador")
+
+
+def test_rol_visible_separa_los_flujos() -> None:
+    from cafetur.configuracion import Configuracion
+    from cafetur.robot import roles
+    from cafetur.robot.manejadores import teclado_principal
+
+    administrador = _usuario("administrador")
+    config = Configuracion(
+        identificador_administrador=administrador.identificador_telegram,
+        rol_visible="visitante",
+    )
+    roles.limpiar_roles_visibles()
+    try:
+        assert roles.rol_visible(config, administrador) == "visitante"
+        botones = {
+            boton.callback_data
+            for fila in teclado_principal(administrador, "visitante").inline_keyboard
+            for boton in fila
+        }
+        assert "sol:mias" in botones
+        assert "sol:todas" not in botones
+        assert "prestador:pendientes" not in botones
+        assert "publicaciones:lista" not in botones
+
+        roles.fijar_rol_visible(administrador.identificador_telegram, "administrador")
+        assert roles.rol_visible(config, administrador) == "administrador"
+        botones_admin = {
+            boton.callback_data
+            for fila in teclado_principal(administrador, "administrador").inline_keyboard
+            for boton in fila
+        }
+        assert "sol:todas" in botones_admin
+        assert "sol:mias" not in botones_admin
+    finally:
+        roles.limpiar_roles_visibles()

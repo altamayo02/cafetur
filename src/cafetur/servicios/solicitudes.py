@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import html
 from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from ..configuracion import obtener_configuracion
 from ..esquemas.solicitudes import (
     HistorialSolicitud,
     SolicitudDetalle,
@@ -30,6 +32,7 @@ TIPOS = ("informacion", "reserva")
 ESTADOS = (
     "recibida",
     "en_revision",
+    "respondida",
     "aceptada",
     "aceptada_auto",
     "rechazada",
@@ -38,15 +41,24 @@ ESTADOS = (
     "vencida",
 )
 ESTADOS_ABIERTOS = ("recibida", "en_revision")
-TRANSICIONES: dict[str, frozenset[str]] = {
-    "recibida": frozenset({"en_revision", "aceptada_auto", "cancelada", "vencida"}),
-    "en_revision": frozenset({"aceptada", "rechazada", "cancelada", "vencida"}),
-    "aceptada_auto": frozenset({"aceptada", "anulada"}),
-    "aceptada": frozenset(),
-    "rechazada": frozenset(),
-    "cancelada": frozenset(),
-    "anulada": frozenset(),
-    "vencida": frozenset(),
+TRANSICIONES: dict[str, dict[str, frozenset[str]]] = {
+    "informacion": {
+        "recibida": frozenset({"en_revision", "respondida", "rechazada", "cancelada"}),
+        "en_revision": frozenset({"respondida", "rechazada", "cancelada"}),
+        "respondida": frozenset(),
+        "rechazada": frozenset(),
+        "cancelada": frozenset(),
+    },
+    "reserva": {
+        "recibida": frozenset({"en_revision", "aceptada_auto", "cancelada", "vencida"}),
+        "en_revision": frozenset({"aceptada", "rechazada", "cancelada", "vencida"}),
+        "aceptada_auto": frozenset({"aceptada", "anulada"}),
+        "aceptada": frozenset(),
+        "rechazada": frozenset(),
+        "cancelada": frozenset(),
+        "anulada": frozenset(),
+        "vencida": frozenset(),
+    },
 }
 
 ETIQUETAS_TIPO = {
@@ -57,6 +69,7 @@ ETIQUETAS_TIPO = {
 ETIQUETAS_ESTADO = {
     "recibida": "Recibida",
     "en_revision": "En revisión",
+    "respondida": "Respondida",
     "aceptada": "Aceptada",
     "aceptada_auto": "Aceptada automáticamente",
     "rechazada": "Rechazada",
@@ -167,7 +180,8 @@ async def _cambiar_estado(
     motivo: str | None = None,
 ) -> None:
     anterior = solicitud.estado
-    if nuevo not in TRANSICIONES.get(anterior, frozenset()):
+    permitidas = TRANSICIONES[solicitud.tipo].get(anterior, frozenset())
+    if nuevo not in permitidas:
         raise ErrorConflictoSolicitud(
             f"No se puede pasar de «{ETIQUETAS_ESTADO.get(anterior, anterior)}» "
             f"a «{ETIQUETAS_ESTADO.get(nuevo, nuevo)}»."
@@ -177,10 +191,35 @@ async def _cambiar_estado(
     await sesion.flush()
 
 
-def _vence_en(fecha_deseada: date) -> datetime:
-    """Calcula el instante de vencimiento: 48 horas antes de la fecha pedida."""
-    inicio = datetime.combine(fecha_deseada, time.min, tzinfo=UTC)
-    return inicio - timedelta(hours=HORAS_ANTELACION)
+def _zona(zona: ZoneInfo | None = None) -> ZoneInfo:
+    return zona or obtener_configuracion().zona
+
+
+def _ahora(ahora: datetime | None = None, zona: ZoneInfo | None = None) -> datetime:
+    """Devuelve el instante actual en la zona configurada."""
+    if ahora is None:
+        return datetime.now(_zona(zona))
+    if ahora.tzinfo is None:
+        return ahora.replace(tzinfo=_zona(zona))
+    return ahora.astimezone(_zona(zona))
+
+
+def _vence_en(fecha_deseada: date, zona: ZoneInfo | None = None) -> datetime:
+    """Calcula el vencimiento: 48 horas antes del final del día deseado."""
+    final = datetime.combine(fecha_deseada, time(23, 59, 59), tzinfo=_zona(zona))
+    return final - timedelta(hours=HORAS_ANTELACION)
+
+
+def fecha_minima_reserva(
+    ahora: datetime | None = None,
+    zona: ZoneInfo | None = None,
+) -> date:
+    """Primera fecha que aún deja 48 horas antes del final del día."""
+    momento = _ahora(ahora, zona)
+    fecha = momento.date()
+    while _vence_en(fecha, zona) <= momento:
+        fecha += timedelta(days=1)
+    return fecha
 
 
 async def _siguiente_radicado(sesion: AsyncSession) -> str:
@@ -218,6 +257,7 @@ async def _validar_entrada(
     sesion: AsyncSession,
     actor: Usuario,
     datos: SolicitudEntrada,
+    ahora: datetime | None = None,
 ) -> tuple[Publicacion, dict[str, object]]:
     publicacion = await _cargar_publicacion(sesion, datos.publicacion_id)
     if publicacion is None or publicacion.estado != "publicado":
@@ -250,8 +290,12 @@ async def _validar_entrada(
     if datos.tipo == "reserva":
         if datos.fecha_deseada is None or datos.cantidad_personas is None:
             raise ErrorValidacionSolicitud("La reserva necesita fecha y cantidad de personas.")
-        if datos.fecha_deseada < date.today():
-            raise ErrorValidacionSolicitud("La fecha deseada no puede ser anterior a hoy.")
+        minima = fecha_minima_reserva(ahora)
+        if datos.fecha_deseada < minima:
+            raise ErrorValidacionSolicitud(
+                "La reserva debe solicitarse con al menos 48 horas de anticipación. "
+                f"La fecha más próxima disponible es {minima.strftime('%d/%m/%Y')}."
+            )
         fecha_deseada = datos.fecha_deseada
         cantidad_personas = datos.cantidad_personas
         vence_en = _vence_en(fecha_deseada)
@@ -313,6 +357,8 @@ def _lineas_solicitud(solicitud: Solicitud, incluir_visitante: bool = False) -> 
             lineas.append(f"Personas: {solicitud.cantidad_personas}")
     if solicitud.observaciones:
         lineas.append(f"Observaciones: {html.escape(solicitud.observaciones)}")
+    if solicitud.respuesta:
+        lineas.append(f"Respuesta: {html.escape(solicitud.respuesta)}")
     if incluir_visitante:
         lineas.append(
             f"Visitante: {_nombre(solicitud.usuario.nombre)} "
@@ -407,10 +453,11 @@ async def crear_solicitud(
     sesion: AsyncSession,
     actor: Usuario,
     datos: SolicitudEntrada,
+    ahora: datetime | None = None,
 ) -> Solicitud:
     """Registra una solicitud con radicado y aplica autoaceptación si aplica."""
     exigir(actor.rol, f"enviar_solicitud_{datos.tipo}")
-    publicacion, valores = await _validar_entrada(sesion, actor, datos)
+    publicacion, valores = await _validar_entrada(sesion, actor, datos, ahora)
 
     reciente = await _reciente(sesion, actor, publicacion.identificador, datos.tipo)
     if reciente is not None:
@@ -444,7 +491,12 @@ async def crear_solicitud(
     await sesion.flush()
 
     prestador = publicacion.prestador
-    if prestador is not None and prestador.estado == "aprobado" and prestador.confianza:
+    if (
+        datos.tipo == "reserva"
+        and prestador is not None
+        and prestador.estado == "aprobado"
+        and prestador.confianza
+    ):
         await _cambiar_estado(
             sesion,
             solicitud,
@@ -526,38 +578,120 @@ async def responder_solicitud(
     aceptar: bool,
     motivo: str | None = None,
 ) -> Solicitud:
-    """Acepta o rechaza una solicitud en revisión."""
+    """Acepta o rechaza una solicitud de reserva en revisión."""
+    if not aceptar:
+        return await rechazar_solicitud(sesion, actor, identificador, motivo)
     solicitud = await _cargar_atendible(sesion, actor, identificador)
+    if solicitud.tipo != "reserva":
+        raise ErrorConflictoSolicitud("Las solicitudes de información se responden con un texto.")
     if solicitud.estado != "en_revision":
         raise ErrorConflictoSolicitud("Solo se responden solicitudes en revisión.")
-    limpio = _validar_motivo(motivo, obligatorio=not aceptar)
-    nuevo = "aceptada" if aceptar else "rechazada"
     await _cambiar_estado(
         sesion,
         solicitud,
-        nuevo,
+        "aceptada",
         actor,
-        limpio or ("Aceptada por el prestador" if aceptar else None),
+        "Aceptada por el prestador",
     )
-    if aceptar:
-        texto = (
+    avisos.encolar(
+        sesion,
+        usuario_id=solicitud.usuario_id,
+        texto=(
             "🎉 <b>Tu solicitud fue aceptada</b>\n\n"
             f"Radicado: <b>{html.escape(solicitud.radicado)}</b>\n"
             f"Publicación: <b>{_nombre(solicitud.publicacion.nombre)}</b>\n\n"
             "El prestador se pondrá en contacto contigo."
+        ),
+        solicitud=solicitud,
+    )
+    await sesion.flush()
+    return await _cargar(sesion, identificador) or solicitud
+
+
+async def rechazar_solicitud(
+    sesion: AsyncSession,
+    actor: Usuario,
+    identificador: int,
+    motivo: str | None = None,
+) -> Solicitud:
+    """Rechaza una solicitud abierta; el motivo es obligatorio."""
+    solicitud = await _cargar_atendible(sesion, actor, identificador)
+    if solicitud.estado not in ESTADOS_ABIERTOS:
+        raise ErrorConflictoSolicitud("Solo se rechazan solicitudes abiertas.")
+    limpio = _validar_motivo(motivo, obligatorio=True)
+    if solicitud.estado == "recibida":
+        await _cambiar_estado(
+            sesion,
+            solicitud,
+            "en_revision",
+            actor,
+            "Tomada para revisión",
         )
-    else:
-        texto = (
+    await _cambiar_estado(sesion, solicitud, "rechazada", actor, limpio)
+    avisos.encolar(
+        sesion,
+        usuario_id=solicitud.usuario_id,
+        texto=(
             "❌ <b>Tu solicitud fue rechazada</b>\n\n"
             f"Radicado: <b>{html.escape(solicitud.radicado)}</b>\n"
             f"Publicación: <b>{_nombre(solicitud.publicacion.nombre)}</b>\n"
             f"Motivo: {_nombre(limpio)}\n\n"
             "Puedes buscar otras opciones en el catálogo."
+        ),
+        solicitud=solicitud,
+    )
+    await sesion.flush()
+    return await _cargar(sesion, identificador) or solicitud
+
+
+async def responder_informacion(
+    sesion: AsyncSession,
+    actor: Usuario,
+    identificador: int,
+    respuesta: str,
+) -> Solicitud:
+    """Responde una solicitud de información con el texto del prestador."""
+    solicitud = await _cargar_atendible(sesion, actor, identificador)
+    if solicitud.tipo != "informacion":
+        raise ErrorConflictoSolicitud(
+            "Las reservas se aceptan o rechazan, no se responden con un texto."
         )
+    if solicitud.estado not in ESTADOS_ABIERTOS:
+        raise ErrorConflictoSolicitud("Solo se responden solicitudes abiertas.")
+    limpia = _limpio(respuesta)
+    if len(limpia) < LARGO_MINIMO_OBSERVACION:
+        raise ErrorValidacionSolicitud(
+            f"La respuesta debe tener al menos {LARGO_MINIMO_OBSERVACION} caracteres."
+        )
+    if len(limpia) > LARGO_MAXIMO_OBSERVACION:
+        raise ErrorValidacionSolicitud(
+            f"La respuesta no puede superar {LARGO_MAXIMO_OBSERVACION} caracteres."
+        )
+    if solicitud.estado == "recibida":
+        await _cambiar_estado(
+            sesion,
+            solicitud,
+            "en_revision",
+            actor,
+            "Tomada para responder",
+        )
+    solicitud.respuesta = limpia
+    await _cambiar_estado(
+        sesion,
+        solicitud,
+        "respondida",
+        actor,
+        "Respuesta enviada al visitante",
+    )
     avisos.encolar(
         sesion,
         usuario_id=solicitud.usuario_id,
-        texto=texto,
+        texto=(
+            "✉️ <b>Respuesta a tu solicitud</b>\n\n"
+            f"Radicado: <b>{html.escape(solicitud.radicado)}</b>\n"
+            f"Publicación: <b>{_nombre(solicitud.publicacion.nombre)}</b>\n\n"
+            f"{html.escape(limpia)}"
+        ),
         solicitud=solicitud,
     )
     await sesion.flush()
@@ -616,8 +750,8 @@ async def moderar_solicitud(
     solicitud = await _cargar(sesion, identificador)
     if solicitud is None:
         raise ErrorValidacionSolicitud("La solicitud no existe.")
-    if solicitud.estado != "aceptada_auto":
-        raise ErrorConflictoSolicitud("Solo se moderan solicitudes autoaceptadas.")
+    if solicitud.tipo != "reserva" or solicitud.estado != "aceptada_auto":
+        raise ErrorConflictoSolicitud("Solo se moderan reservas autoaceptadas.")
     limpio = _validar_motivo(motivo, obligatorio=not aprobar)
     nuevo = "aceptada" if aprobar else "anulada"
     await _cambiar_estado(
@@ -671,8 +805,9 @@ async def marcar_vencidas(
     ahora: datetime | None = None,
 ) -> list[Solicitud]:
     """Pasa a vencida las solicitudes abiertas cuyo plazo ya expiró."""
-    momento = ahora or datetime.now(UTC)
+    momento = _ahora(ahora)
     consulta = _consulta().where(
+        Solicitud.tipo == "reserva",
         Solicitud.estado.in_(ESTADOS_ABIERTOS),
         Solicitud.vence_en.is_not(None),
         Solicitud.vence_en <= momento,
@@ -867,7 +1002,11 @@ def _puede_tomar(actor: Usuario, solicitud: Solicitud) -> bool:
 
 
 def _puede_responder(actor: Usuario, solicitud: Solicitud) -> bool:
-    return _puede_atender(actor, solicitud) and solicitud.estado == "en_revision"
+    if not _puede_atender(actor, solicitud):
+        return False
+    if solicitud.tipo == "informacion":
+        return solicitud.estado in ESTADOS_ABIERTOS
+    return solicitud.estado == "en_revision"
 
 
 def _puede_moderar(actor: Usuario, solicitud: Solicitud) -> bool:
@@ -895,6 +1034,7 @@ def resumir_solicitud(solicitud: Solicitud, actor: Usuario) -> SolicitudResumen:
         fecha_deseada=solicitud.fecha_deseada,
         cantidad_personas=solicitud.cantidad_personas,
         observaciones=solicitud.observaciones,
+        respuesta=solicitud.respuesta,
         vence_en=solicitud.vence_en,
         motivo=solicitud.motivo,
         creado_en=solicitud.creado_en,

@@ -88,8 +88,11 @@ def test_comandos_por_rol() -> None:
 
     assert "publicaciones" not in visitante
     assert "publicaciones" in prestador
+    assert "bandeja" in prestador
     assert "pendientes" not in prestador
-    assert {"publicaciones", "pendientes", "moderar"} <= administrador
+    assert "publicaciones" not in administrador
+    assert {"pendientes", "moderar", "autoaceptadas", "solicitudes"} <= administrador
+    assert "rol" not in administrador
 
 
 def test_comandos_sin_guiones() -> None:
@@ -127,7 +130,9 @@ def test_publicar_comandos_registra_alcances() -> None:
     assert prestador[1].chat_id == 555
 
     nombres_admin = {comando.command for comando in administrador[0]}
-    assert {"publicaciones", "pendientes", "moderar"} <= nombres_admin
+    assert {"pendientes", "moderar", "autoaceptadas", "rol"} <= nombres_admin
+    assert "publicaciones" not in nombres_admin
     nombres_prestador = {comando.command for comando in prestador[0]}
     assert "publicaciones" in nombres_prestador
     assert "moderar" not in nombres_prestador
+    assert "rol" not in nombres_prestador

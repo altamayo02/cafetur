@@ -45,6 +45,7 @@ class Solicitud(ModeloConFechas, Base):
     fecha_deseada: Mapped[date | None] = mapped_column(Date(), nullable=True)
     cantidad_personas: Mapped[int | None] = mapped_column(Integer(), nullable=True)
     observaciones: Mapped[str | None] = mapped_column(Text(), nullable=True)
+    respuesta: Mapped[str | None] = mapped_column(Text(), nullable=True)
     estado: Mapped[str] = mapped_column(String(20), nullable=False, default="recibida")
     vence_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

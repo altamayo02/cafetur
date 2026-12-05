@@ -12,6 +12,7 @@ from ..esquemas.solicitudes import (
     ConteoSolicitudes,
     ModeracionEntrada,
     RespuestaEntrada,
+    RespuestaInformacionEntrada,
     SolicitudDetalle,
     SolicitudEntrada,
     SolicitudResumen,
@@ -223,6 +224,30 @@ async def responder_solicitud(
             identificador,
             datos.aceptar,
             datos.motivo,
+        )
+    except (PermisoDenegado, solicitudes.ErrorSolicitud) as error:
+        raise _respuesta(error) from error
+    respuesta = solicitudes.detalle_solicitud(solicitud, actor)
+    await sesion.commit()
+    return respuesta
+
+
+@router.post("/{identificador}/responder-informacion", response_model=SolicitudDetalle)
+async def responder_informacion(
+    identificador: int,
+    datos: RespuestaInformacionEntrada,
+    request: Request,
+    sesion: Sesion,
+    x_telegram_init_data: DatosInicio = None,
+) -> SolicitudDetalle:
+    """Responde con un texto una solicitud de información."""
+    actor = await _actor(request, sesion, x_telegram_init_data)
+    try:
+        solicitud = await solicitudes.responder_informacion(
+            sesion,
+            actor,
+            identificador,
+            datos.respuesta,
         )
     except (PermisoDenegado, solicitudes.ErrorSolicitud) as error:
         raise _respuesta(error) from error

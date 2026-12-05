@@ -35,10 +35,19 @@ class SolicitudEntrada(BaseModel):
 
 
 class RespuestaEntrada(BaseModel):
-    """Decisión del prestador sobre una solicitud en revisión."""
+    """Decisión del prestador sobre una solicitud de reserva."""
 
     aceptar: bool
     motivo: str | None = Field(default=None, max_length=300)
+
+
+class RespuestaInformacionEntrada(BaseModel):
+    """Respuesta escrita del prestador a una solicitud de información."""
+
+    respuesta: str = Field(
+        min_length=LARGO_MINIMO_OBSERVACION,
+        max_length=LARGO_MAXIMO_OBSERVACION,
+    )
 
 
 class ModeracionEntrada(BaseModel):
@@ -83,6 +92,7 @@ class SolicitudResumen(BaseModel):
     fecha_deseada: date | None = None
     cantidad_personas: int | None = None
     observaciones: str | None = None
+    respuesta: str | None = None
     vence_en: datetime | None = None
     motivo: str | None = None
     creado_en: datetime

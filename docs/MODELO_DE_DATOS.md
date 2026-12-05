@@ -120,6 +120,7 @@ erDiagram
         fecha fecha_deseada
         entero cantidad_personas
         texto observaciones
+        texto respuesta
         texto estado
         fecha_hora vence_en
         fecha creado_en
@@ -179,7 +180,7 @@ erDiagram
 | `PUBLICACION.tipo` | `atractivo`, `establecimiento`, `ruta`, `evento` |
 | `PUBLICACION.estado` | `borrador`, `pendiente`, `publicado`, `rechazado`, `archivado` |
 | `SOLICITUD.tipo` | `informacion`, `reserva` |
-| `SOLICITUD.estado` | `recibida`, `en_revision`, `aceptada`, `aceptada_auto`, `rechazada`, `cancelada`, `anulada`, `vencida` |
+| `SOLICITUD.estado` | `recibida`, `en_revision`, `respondida`, `aceptada`, `aceptada_auto`, `rechazada`, `cancelada`, `anulada`, `vencida` |
 | `CONTACTO.tipo` | `telefono`, `correo`, `sitio_web`, `red_social` |
 | `AVISO_SALIDA.estado` | `pendiente`, `enviado`, `fallido` |
 
@@ -217,9 +218,10 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 - Toda `PUBLICACION` tiene exactamente un detalle según su tipo.
 - Cada cambio de estado de `PUBLICACION` genera una fila en `HISTORIAL_ESTADO` con el estado anterior, el nuevo, el responsable y el motivo cuando aplique.
 - `IMAGEN.ruta` acepta una dirección `http(s)` o una ruta `/medios/<archivo>`; una publicación admite máximo 8 imágenes y solo una principal.
-- `SOLICITUD.fecha_deseada` no puede ser anterior a la fecha de creación.
+- `SOLICITUD.fecha_deseada` debe dejar al menos 48 horas de anticipación; si no, la creación se rechaza.
 - `SOLICITUD.cantidad_personas` debe estar entre 1 y 100.
-- `SOLICITUD.vence_en` se calcula como 48 horas antes de `fecha_deseada`.
+- `SOLICITUD.vence_en` se calcula como 48 horas antes del final del día deseado, en `CAFETUR_ZONA_HORARIA`.
+- `SOLICITUD.respuesta` es obligatoria cuando una solicitud de información pasa a `respondida` y queda vacía en las reservas.
 - Una fila de `HISTORIAL_ESTADO` referencia exactamente una publicación o una solicitud.
 - Los avisos de `AVISO_SALIDA` se crean en la misma transacción del cambio de estado; se reintentan hasta cinco veces y luego quedan `fallido`.
 - `PRESTADOR.confianza` solo lo modifica el administrador.

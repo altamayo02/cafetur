@@ -171,6 +171,8 @@ Reglas implementadas en el servicio de publicaciones:
 
 ## 11. Flujo de solicitudes, avisos y vencimiento
 
+La reserva sigue esta máquina de estados; la información solo añade `respondida` y no usa autoaceptación ni vencimiento.
+
 ```mermaid
 stateDiagram-v2
     [*] --> Recibida
@@ -187,14 +189,16 @@ stateDiagram-v2
 ```
 
 - **Radicado:** formato `CAF-AAAA-NNNNNN`, secuencial por año. El servicio calcula el siguiente número y reintenta dentro de una transacción anidada si otro proceso tomó el mismo valor; la unicidad la garantiza la base de datos.
-- **Validación:** la publicación debe estar `publicado` y no pertenecer al solicitante. La información exige un mensaje; la reserva exige fecha no pasada y cantidad entre 1 y 100 personas. `vence_en` se calcula como la fecha deseada a las 00:00 UTC menos 48 horas.
+- **Información:** la solicitud pasa por `recibida → en_revision → respondida` o `rechazada`. El prestador escribe un texto que se guarda en `respuesta` y se envía al visitante. No se autoacepta ni vence.
+- **Validación de reservas:** la publicación debe estar `publicado` y no pertenecer al solicitante; la fecha debe dejar al menos 48 horas de anticipación y la cantidad debe estar entre 1 y 100. `vence_en` se calcula como 48 horas antes del final del día deseado en `CAFETUR_ZONA_HORARIA`. Si el plazo ya venció, la creación se rechaza con la fecha mínima.
 - **Duplicados:** una misma persona no puede abrir dos solicitudes del mismo tipo sobre la misma publicación dentro de una ventana de 30 minutos si la anterior sigue abierta.
-- **Autoaceptación:** solo aplica a publicaciones de prestadores aprobados con `confianza`; el estado queda en `aceptada_auto` y el administrador lo confirma como `aceptada` o lo revierte como `anulada` con motivo.
+- **Autoaceptación:** solo aplica a reservas de publicaciones de prestadores aprobados con `confianza`; el estado queda en `aceptada_auto` y el administrador lo confirma como `aceptada` o lo revierte como `anulada` con motivo.
 - **Cancelación:** el visitante solo cancela solicitudes `recibida` o `en_revision`; una solicitud aceptada, rechazada o vencida no se cancela desde este flujo.
 - **Vencimiento (DA-07):** el trabajador revisa las solicitudes abiertas y pasa a `vencida` las reservas cuyo plazo ya expiró; avisa al visitante y al prestador.
 - **Bandeja de salida (DA-06):** cada aviso se guarda en `aviso_salida` dentro de la misma transacción que el cambio de estado. El trabajador los entrega por Telegram, reintenta hasta cinco veces y conserva el error para diagnóstico.
 - **Trazabilidad:** cada transición de solicitud genera una fila en `historial_estado` con estado anterior, nuevo, responsable y motivo cuando aplique.
-- **Rutas:** `POST /api/v1/solicitudes`, `GET /api/v1/solicitudes/mias`, `/bandeja`, `/todas` y `/resumen`, además de `/{id}` y las acciones `cancelar`, `tomar`, `responder` y `moderar`. La consulta `/todas` admite filtros por estado, municipio, publicación y rango de fechas.
+- **Rutas:** `POST /api/v1/solicitudes`, `GET /api/v1/solicitudes/mias`, `/bandeja`, `/todas` y `/resumen`, además de `/{id}` y las acciones `cancelar`, `tomar`, `responder`, `responder-informacion` y `moderar`. La consulta `/todas` admite filtros por estado, municipio, publicación y rango de fechas.
+- **Rol visible del robot:** en desarrollo, `CAFETUR_ROL_VISIBLE` fija el rol inicial del administrador y `/rol` lo cambia en caliente. El menú y los comandos se construyen con ese rol, pero los permisos reales y las notificaciones siguen usando el rol de la base de datos.
 
 ## 12. Despliegue
 

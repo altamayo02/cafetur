@@ -25,6 +25,7 @@ from ..esquemas.solicitudes import SolicitudEntrada
 from ..modelos import Solicitud, Usuario
 from ..permisos import PermisoDenegado
 from ..servicios import avisos, identidad, solicitudes
+from . import roles
 from .avisos import enviar_aviso
 
 registro = logging.getLogger(__name__)
@@ -40,6 +41,7 @@ ETIQUETAS_TIPO = {
 ETIQUETAS_ESTADO = {
     "recibida": "Recibida",
     "en_revision": "En revisión",
+    "respondida": "Respondida",
     "aceptada": "Aceptada",
     "aceptada_auto": "Aceptada automáticamente",
     "rechazada": "Rechazada",
@@ -66,6 +68,7 @@ class EstadosSolicitud(StatesGroup):
     observaciones = State()
     fecha_deseada = State()
     cantidad_personas = State()
+    respuesta_informacion = State()
     motivo_rechazo = State()
     motivo_anulacion = State()
 
@@ -142,6 +145,8 @@ def _lineas_detalle(solicitud: Solicitud, actor: Usuario) -> list[str]:
             lineas.append(f"Vence: {_fecha_hora(solicitud.vence_en)}")
     if solicitud.observaciones:
         lineas.extend(["", f"Observaciones: {_texto(solicitud.observaciones, 700)}"])
+    if solicitud.respuesta:
+        lineas.extend(["", f"Respuesta: {_texto(solicitud.respuesta, 900)}"])
     if actor.rol == "administrador" or actor.identificador == solicitud.usuario_id:
         lineas.append(
             f"Visitante: {_texto(solicitud.usuario.nombre) or 'Sin nombre'} "
@@ -171,37 +176,26 @@ def texto_detalle(solicitud: Solicitud, actor: Usuario) -> str:
     return "\n".join(_lineas_detalle(solicitud, actor))
 
 
-def teclado_detalle(solicitud: Solicitud, actor: Usuario) -> InlineKeyboardMarkup:
-    """Acciones válidas según el estado y el rol del actor."""
+def teclado_detalle(
+    solicitud: Solicitud,
+    actor: Usuario,
+    rol: str,
+) -> InlineKeyboardMarkup:
+    """Acciones válidas según el estado, el rol visible y la propiedad."""
     filas: list[list[InlineKeyboardButton]] = []
     identificador = solicitud.identificador
-    if solicitud.estado == "recibida" and (
-        actor.rol == "administrador"
-        or (
-            actor.prestador is not None
-            and solicitud.publicacion.prestador_id == actor.prestador.identificador
-        )
-    ):
+    es_prestador = rol == "prestador" and (
+        actor.prestador is not None
+        and solicitud.publicacion.prestador_id == actor.prestador.identificador
+    )
+    abierta = solicitud.estado in ("recibida", "en_revision")
+
+    if solicitud.tipo == "informacion" and abierta and es_prestador:
         filas.append(
             [
                 InlineKeyboardButton(
-                    text="🔎 Tomar solicitud",
-                    callback_data=f"sol:tomar:{identificador}",
-                )
-            ]
-        )
-    if solicitud.estado == "en_revision" and (
-        actor.rol == "administrador"
-        or (
-            actor.prestador is not None
-            and solicitud.publicacion.prestador_id == actor.prestador.identificador
-        )
-    ):
-        filas.append(
-            [
-                InlineKeyboardButton(
-                    text="✅ Aceptar",
-                    callback_data=f"sol:aceptar:{identificador}",
+                    text="✉️ Responder",
+                    callback_data=f"sol:responder_info:{identificador}",
                 ),
                 InlineKeyboardButton(
                     text="❌ Rechazar",
@@ -209,7 +203,31 @@ def teclado_detalle(solicitud: Solicitud, actor: Usuario) -> InlineKeyboardMarku
                 ),
             ]
         )
-    if solicitud.estado == "aceptada_auto" and actor.rol == "administrador":
+    elif solicitud.tipo == "reserva" and es_prestador:
+        if solicitud.estado == "recibida":
+            filas.append(
+                [
+                    InlineKeyboardButton(
+                        text="🔎 Tomar solicitud",
+                        callback_data=f"sol:tomar:{identificador}",
+                    )
+                ]
+            )
+        elif solicitud.estado == "en_revision":
+            filas.append(
+                [
+                    InlineKeyboardButton(
+                        text="✅ Aceptar",
+                        callback_data=f"sol:aceptar:{identificador}",
+                    ),
+                    InlineKeyboardButton(
+                        text="❌ Rechazar",
+                        callback_data=f"sol:rechazar:{identificador}",
+                    ),
+                ]
+            )
+
+    if solicitud.estado == "aceptada_auto" and rol == "administrador":
         filas.append(
             [
                 InlineKeyboardButton(
@@ -222,10 +240,7 @@ def teclado_detalle(solicitud: Solicitud, actor: Usuario) -> InlineKeyboardMarku
                 ),
             ]
         )
-    if actor.identificador == solicitud.usuario_id and solicitud.estado in (
-        "recibida",
-        "en_revision",
-    ):
+    if rol == "visitante" and actor.identificador == solicitud.usuario_id and abierta:
         filas.append(
             [
                 InlineKeyboardButton(
@@ -315,6 +330,9 @@ def crear_router_solicitudes(
             await avisos.despachar_pendientes(sesion, enviar)
             await sesion.commit()
 
+    def _aviso_rol(esperado: str) -> str:
+        return f"Cambia al rol {esperado} con /rol para realizar esta acción."
+
     async def _mostrar_mias(mensaje: Message, telegram: User) -> None:
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
@@ -327,6 +345,10 @@ def crear_router_solicitudes(
     async def _mostrar_bandeja(mensaje: Message, telegram: User) -> None:
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
+            rol = roles.rol_visible(config, actor)
+            if rol != "prestador":
+                await mensaje.answer("Cambia al rol prestador con /rol para ver la bandeja.")
+                return
             try:
                 elementos = await solicitudes.bandeja_prestador(sesion, actor)
             except PermisoDenegado:
@@ -347,6 +369,12 @@ def crear_router_solicitudes(
     ) -> None:
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
+            rol = roles.rol_visible(config, actor)
+            if rol != "administrador":
+                await mensaje.answer(
+                    "Cambia al rol administrador con /rol para consultar todas las solicitudes."
+                )
+                return
             try:
                 elementos = await solicitudes.listar_todas(sesion, actor, estado=estado)
             except PermisoDenegado:
@@ -388,8 +416,9 @@ def crear_router_solicitudes(
                 await mensaje.answer(str(error))
                 return
             await sesion.commit()
+            rol = roles.rol_visible(config, actor)
             texto = texto_detalle(solicitud, actor)
-            teclado = teclado_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
         await mensaje.answer(texto, reply_markup=teclado)
 
     async def _crear(
@@ -447,9 +476,10 @@ def crear_router_solicitudes(
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)
             await sesion.commit()
-        if actor.rol == "administrador":
+            rol = roles.rol_visible(config, actor)
+        if rol == "administrador":
             await _mostrar_todas(mensaje, mensaje.from_user)
-        elif actor.rol == "prestador":
+        elif rol == "prestador":
             await _mostrar_bandeja(mensaje, mensaje.from_user)
         else:
             await _mostrar_mias(mensaje, mensaje.from_user)
@@ -510,11 +540,19 @@ def crear_router_solicitudes(
 
     @router.callback_query(F.data.startswith("sol:info:"))
     async def callback_info(callback: CallbackQuery, state: FSMContext) -> None:
-        await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "sol:info:")
         if mensaje is None or identificador is None:
+            await callback.answer()
             return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            rol = roles.rol_visible(config, actor)
+        if rol != "visitante":
+            await callback.answer(_aviso_rol("visitante"), show_alert=True)
+            return
+        await callback.answer()
         await state.set_data({"tipo": "informacion", "publicacion_id": identificador})
         await state.set_state(EstadosSolicitud.observaciones)
         await mensaje.answer(
@@ -524,17 +562,27 @@ def crear_router_solicitudes(
 
     @router.callback_query(F.data.startswith("sol:reserva:"))
     async def callback_reserva(callback: CallbackQuery, state: FSMContext) -> None:
-        await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "sol:reserva:")
         if mensaje is None or identificador is None:
+            await callback.answer()
             return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            rol = roles.rol_visible(config, actor)
+        if rol != "visitante":
+            await callback.answer(_aviso_rol("visitante"), show_alert=True)
+            return
+        await callback.answer()
         await state.set_data({"tipo": "reserva", "publicacion_id": identificador})
         await state.set_state(EstadosSolicitud.fecha_deseada)
+        minima = solicitudes.fecha_minima_reserva()
         await mensaje.answer(
             "📅 <b>Nueva reserva</b>\n\n"
             "Escribe la fecha deseada con formato <b>DD/MM/AAAA</b>.\n"
-            "Debe ser hoy o una fecha futura. Usa /cancelar para desistir."
+            f"La fecha más próxima disponible es <b>{minima.strftime('%d/%m/%Y')}</b>.\n"
+            "Usa /cancelar para desistir."
         )
 
     @router.message(EstadosSolicitud.fecha_deseada)
@@ -545,8 +593,12 @@ def crear_router_solicitudes(
                 "No entendí la fecha. Escríbela como <b>DD/MM/AAAA</b>, por ejemplo 24/12/2026."
             )
             return
-        if fecha < date.today():
-            await mensaje.answer("La fecha deseada no puede ser anterior a hoy.")
+        minima = solicitudes.fecha_minima_reserva()
+        if fecha < minima:
+            await mensaje.answer(
+                "La reserva necesita al menos 48 horas de anticipación. "
+                f"La fecha más próxima disponible es <b>{minima.strftime('%d/%m/%Y')}</b>."
+            )
             return
         datos = await state.get_data()
         datos["fecha_deseada"] = fecha.isoformat()
@@ -599,6 +651,10 @@ def crear_router_solicitudes(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            rol = roles.rol_visible(config, actor)
+            if rol != "prestador":
+                await callback.answer(_aviso_rol("prestador"), show_alert=True)
+                return
             try:
                 solicitud = await solicitudes.tomar_solicitud(sesion, actor, identificador)
             except PermisoDenegado as error:
@@ -609,7 +665,7 @@ def crear_router_solicitudes(
                 return
             await sesion.commit()
             texto = texto_detalle(solicitud, actor)
-            teclado = teclado_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
         await callback.answer()
         await _editar(callback, texto, teclado)
         await _despachar(callback.bot)
@@ -623,6 +679,10 @@ def crear_router_solicitudes(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            rol = roles.rol_visible(config, actor)
+            if rol != "prestador":
+                await callback.answer(_aviso_rol("prestador"), show_alert=True)
+                return
             try:
                 solicitud = await solicitudes.responder_solicitud(
                     sesion, actor, identificador, True
@@ -635,18 +695,47 @@ def crear_router_solicitudes(
                 return
             await sesion.commit()
             texto = texto_detalle(solicitud, actor)
-            teclado = teclado_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
         await callback.answer()
         await _editar(callback, texto, teclado)
         await _despachar(callback.bot)
 
+    @router.callback_query(F.data.startswith("sol:responder_info:"))
+    async def callback_responder_info(callback: CallbackQuery, state: FSMContext) -> None:
+        mensaje = _destino(callback)
+        identificador = _entero(callback.data, "sol:responder_info:")
+        if mensaje is None or identificador is None:
+            await callback.answer()
+            return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            rol = roles.rol_visible(config, actor)
+        if rol != "prestador":
+            await callback.answer(_aviso_rol("prestador"), show_alert=True)
+            return
+        await callback.answer()
+        await state.set_data({"solicitud_id": identificador})
+        await state.set_state(EstadosSolicitud.respuesta_informacion)
+        await mensaje.answer(
+            "✉️ Escribe la respuesta para el visitante.\nUsa /cancelar para desistir."
+        )
+
     @router.callback_query(F.data.startswith("sol:rechazar:"))
     async def callback_rechazar(callback: CallbackQuery, state: FSMContext) -> None:
-        await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "sol:rechazar:")
         if mensaje is None or identificador is None:
+            await callback.answer()
             return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            rol = roles.rol_visible(config, actor)
+        if rol != "prestador":
+            await callback.answer(_aviso_rol("prestador"), show_alert=True)
+            return
+        await callback.answer()
         await state.set_data({"solicitud_id": identificador})
         await state.set_state(EstadosSolicitud.motivo_rechazo)
         await mensaje.answer(
@@ -662,6 +751,10 @@ def crear_router_solicitudes(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            rol = roles.rol_visible(config, actor)
+            if rol != "visitante":
+                await callback.answer(_aviso_rol("visitante"), show_alert=True)
+                return
             try:
                 solicitud = await solicitudes.cancelar_solicitud(sesion, actor, identificador)
             except PermisoDenegado as error:
@@ -672,7 +765,7 @@ def crear_router_solicitudes(
                 return
             await sesion.commit()
             texto = texto_detalle(solicitud, actor)
-            teclado = teclado_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
         await callback.answer()
         await _editar(callback, texto, teclado)
         await _despachar(callback.bot)
@@ -686,6 +779,10 @@ def crear_router_solicitudes(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            rol = roles.rol_visible(config, actor)
+            if rol != "administrador":
+                await callback.answer(_aviso_rol("administrador"), show_alert=True)
+                return
             try:
                 solicitud = await solicitudes.moderar_solicitud(sesion, actor, identificador, True)
             except PermisoDenegado as error:
@@ -696,24 +793,65 @@ def crear_router_solicitudes(
                 return
             await sesion.commit()
             texto = texto_detalle(solicitud, actor)
-            teclado = teclado_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
         await callback.answer()
         await _editar(callback, texto, teclado)
         await _despachar(callback.bot)
 
     @router.callback_query(F.data.startswith("sol:anular:"))
     async def callback_anular(callback: CallbackQuery, state: FSMContext) -> None:
-        await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "sol:anular:")
         if mensaje is None or identificador is None:
+            await callback.answer()
             return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            rol = roles.rol_visible(config, actor)
+        if rol != "administrador":
+            await callback.answer(_aviso_rol("administrador"), show_alert=True)
+            return
+        await callback.answer()
         await state.set_data({"solicitud_id": identificador})
         await state.set_state(EstadosSolicitud.motivo_anulacion)
         await mensaje.answer(
             "Escribe el motivo de la anulación. Se enviará al visitante y al prestador.\n"
             "Usa /cancelar para desistir."
         )
+
+    @router.message(EstadosSolicitud.respuesta_informacion)
+    async def recibir_respuesta_informacion(mensaje: Message, state: FSMContext) -> None:
+        if mensaje.from_user is None:
+            return
+        datos = await state.get_data()
+        identificador = datos.get("solicitud_id")
+        if not isinstance(identificador, int):
+            await state.clear()
+            await mensaje.answer("La respuesta se interrumpió. Abre la solicitud de nuevo.")
+            return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, mensaje.from_user)
+            rol = roles.rol_visible(config, actor)
+            if rol != "prestador":
+                await mensaje.answer(_aviso_rol("prestador"))
+                return
+            try:
+                solicitud = await solicitudes.responder_informacion(
+                    sesion, actor, identificador, mensaje.text or ""
+                )
+            except PermisoDenegado as error:
+                await mensaje.answer(str(error))
+                return
+            except solicitudes.ErrorSolicitud as error:
+                await mensaje.answer(str(error))
+                return
+            await sesion.commit()
+            texto = texto_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
+        await state.clear()
+        await mensaje.answer(texto, reply_markup=teclado)
+        await _despachar(mensaje.bot)
 
     @router.message(EstadosSolicitud.motivo_rechazo)
     async def recibir_motivo_rechazo(mensaje: Message, state: FSMContext) -> None:
@@ -727,9 +865,13 @@ def crear_router_solicitudes(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)
+            rol = roles.rol_visible(config, actor)
+            if rol != "prestador":
+                await mensaje.answer(_aviso_rol("prestador"))
+                return
             try:
-                solicitud = await solicitudes.responder_solicitud(
-                    sesion, actor, identificador, False, mensaje.text or ""
+                solicitud = await solicitudes.rechazar_solicitud(
+                    sesion, actor, identificador, mensaje.text or ""
                 )
             except PermisoDenegado as error:
                 await mensaje.answer(str(error))
@@ -739,7 +881,7 @@ def crear_router_solicitudes(
                 return
             await sesion.commit()
             texto = texto_detalle(solicitud, actor)
-            teclado = teclado_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
         await state.clear()
         await mensaje.answer(texto, reply_markup=teclado)
         await _despachar(mensaje.bot)
@@ -756,6 +898,10 @@ def crear_router_solicitudes(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)
+            rol = roles.rol_visible(config, actor)
+            if rol != "administrador":
+                await mensaje.answer(_aviso_rol("administrador"))
+                return
             try:
                 solicitud = await solicitudes.moderar_solicitud(
                     sesion, actor, identificador, False, mensaje.text or ""
@@ -768,7 +914,7 @@ def crear_router_solicitudes(
                 return
             await sesion.commit()
             texto = texto_detalle(solicitud, actor)
-            teclado = teclado_detalle(solicitud, actor)
+            teclado = teclado_detalle(solicitud, actor, rol)
         await state.clear()
         await mensaje.answer(texto, reply_markup=teclado)
         await _despachar(mensaje.bot)

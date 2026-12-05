@@ -10,7 +10,7 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 1 · Catálogo público | Validado por el estudiante el 2026-12-03. |
 | 2 · Identidad y prestadores | Validado por el estudiante el 2026-12-05. |
 | 3 · Publicaciones propias y validación | Validado por el estudiante el 2026-12-05. |
-| 4 · Solicitudes, radicado y avisos | Implementado el 2026-12-05; pendiente de validación. |
+| 4 · Solicitudes, radicado y avisos | Correcciones de validación implementadas el 2026-12-05; pendiente de validación. |
 
 El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones.
 
@@ -79,7 +79,8 @@ También existe el comando `cafetur-sembrar` si el entorno virtual se instaló d
 | `GET` | `/api/v1/solicitudes/{identificador}` | Detalle con historial si el actor tiene acceso. |
 | `POST` | `/api/v1/solicitudes/{identificador}/cancelar` | Cancela una solicitud propia recibida o en revisión. |
 | `POST` | `/api/v1/solicitudes/{identificador}/tomar` | Pone una solicitud recibida en revisión. |
-| `POST` | `/api/v1/solicitudes/{identificador}/responder` | Acepta o rechaza con motivo una solicitud en revisión. |
+| `POST` | `/api/v1/solicitudes/{identificador}/responder` | Acepta o rechaza con motivo una reserva en revisión. |
+| `POST` | `/api/v1/solicitudes/{identificador}/responder-informacion` | Responde con un texto una solicitud de información. |
 | `POST` | `/api/v1/solicitudes/{identificador}/moderar` | Confirma o anula una autoaceptación; solo el administrador. |
 | `POST` | `/telegram/webhook` | Actualizaciones de Telegram en producción. |
 
@@ -117,8 +118,9 @@ Comandos y acciones:
 | `/prestador` | Solicitar una cuenta de prestador; pide municipio y nombre del negocio. |
 | `/publicaciones` | Gestionar publicaciones propias: crear, editar, cargar imágenes y enviar a validación. |
 | `/solicitudes` | Según el rol: solicitudes enviadas, bandeja del prestador o consulta administrativa. |
-| `/misolicitudes` | Solicitudes enviadas por el visitante. |
+| `/misolicitudes` | Solicitudes que enviaste; disponible en los modos prestador y administrador. |
 | `/bandeja` | Solicitudes recibidas por el prestador aprobado. |
+| `/rol` | Cambiar el rol visible del robot en desarrollo. |
 | `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
 | `/moderar` | Moderar publicaciones en revisión; solo para el administrador. |
 | `/autoaceptadas` | Confirmar o anular solicitudes autoaceptadas; solo para el administrador. |
@@ -132,7 +134,21 @@ El flujo de prestador valida el nombre del negocio (único por municipio, normal
 
 El flujo de publicaciones propias permite al prestador aprobado crear borradores, editarlos, cargar hasta 8 imágenes y enviarlos a revisión. El administrador recibe un aviso, revisa la ficha y puede aprobar, rechazar con motivo o archivar; el prestador recibe el resultado por el robot. Cada transición queda registrada en el historial de estados.
 
-Las fichas publicadas ofrecen **Pedir información** y, en establecimientos, rutas y eventos, **Reservar**. La reserva pide fecha, cantidad de personas y observaciones; el sistema valida la fecha, calcula el vencimiento 48 horas antes y entrega un radicado `CAF-AAAA-NNNNNN`. El prestador recibe el aviso, puede tomar la solicitud y aceptarla o rechazarla con motivo. Si el prestador es de confianza, la solicitud queda autoaceptada y sujeta a moderación del administrador. El visitante puede cancelar mientras esté recibida o en revisión. Los avisos se guardan en una bandeja de salida y el trabajador los reintenta si Telegram falla.
+Las fichas publicadas ofrecen **Pedir información** y, en establecimientos, rutas y eventos, **Reservar**. La solicitud de información se responde con un texto que el visitante recibe por el robot; no se autoacepta ni vence. La reserva pide fecha, cantidad de personas y observaciones; debe solicitarse con al menos 48 horas de anticipación, calculadas sobre el final del día en `CAFETUR_ZONA_HORARIA` (por defecto `America/Bogota`). El sistema entrega un radicado `CAF-AAAA-NNNNNN`. El prestador recibe el aviso, puede tomar la reserva y aceptarla o rechazarla con motivo. Si el prestador es de confianza, la reserva queda autoaceptada y sujeta a moderación del administrador. El visitante puede cancelar mientras esté recibida o en revisión. Los avisos se guardan en una bandeja de salida y el trabajador los reintenta si Telegram falla.
+
+### Rol visible en desarrollo
+
+Para validar los tres flujos con un mismo Telegram sin mezclar menús, define en `.env`:
+
+```text
+CAFETUR_ROL_VISIBLE=visitante
+```
+
+Valores: `visitante`, `prestador`, `administrador` o vacío. Solo aplica al identificador de `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`. En desarrollo también puedes cambiarlo en caliente con `/rol`; el rol visible afecta el menú y los comandos del robot, pero no los permisos reales de la base de datos.
+
+- En modo visitante ves Destinos, Agenda y Mis solicitudes.
+- En modo prestador ves Destinos, Agenda, Mis publicaciones y Bandeja.
+- En modo administrador ves Destinos, Agenda y las bandejas administrativas.
 
 ### Webhook para producción
 
@@ -157,7 +173,7 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 94 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida y separación de roles.
 
 ## Contenedores
 
@@ -179,7 +195,7 @@ src/cafetur/
 ├── esquemas/         Contratos de entrada y respuesta
 ├── servicios/        Catálogo, identidad, publicaciones, solicitudes, avisos y sesión
 ├── rutas/            Salud, catálogo, identidad, publicaciones, solicitudes y webhook
-├── robot/            Comandos, catálogo, prestadores, publicaciones y solicitudes
+├── robot/            Comandos, catálogo, prestadores, publicaciones, solicitudes y roles
 ├── utilidades/       Normalización de texto
 ├── permisos.py       Matriz de capacidades por rol
 ├── semilla.py        Datos de demostración

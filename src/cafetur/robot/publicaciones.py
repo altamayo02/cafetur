@@ -26,6 +26,7 @@ from ..esquemas.publicaciones import ContactoEntrada, PublicacionEntrada
 from ..modelos import Categoria, Municipio, Publicacion, Usuario
 from ..permisos import PermisoDenegado
 from ..servicios import identidad, medios, publicaciones
+from . import roles
 from .avisos import enviar_aviso
 
 registro = logging.getLogger(__name__)
@@ -427,6 +428,11 @@ def crear_router_publicaciones(
     async def _mostrar_lista(mensaje: Message, telegram: User) -> None:
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
+            if roles.rol_visible(config, actor) != "prestador":
+                await mensaje.answer(
+                    "Cambia al rol prestador con /rol para gestionar tus publicaciones."
+                )
+                return
             try:
                 propias = await publicaciones.listar_propias(sesion, actor)
             except PermisoDenegado:
@@ -485,6 +491,11 @@ def crear_router_publicaciones(
     async def _mostrar_pendientes(mensaje: Message, telegram: User) -> None:
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
+            if roles.rol_visible(config, actor) != "administrador":
+                await mensaje.answer(
+                    "Cambia al rol administrador con /rol para moderar publicaciones."
+                )
+                return
             try:
                 pendientes = await publicaciones.listar_pendientes(sesion, actor)
             except PermisoDenegado:
@@ -534,6 +545,9 @@ def crear_router_publicaciones(
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
             await sesion.commit()
+            if roles.rol_visible(config, actor) != "prestador":
+                await mensaje.answer("Cambia al rol prestador con /rol para crear publicaciones.")
+                return
             if not await _puede_gestionar(actor):
                 await mensaje.answer(
                     "Tu cuenta de prestador debe estar aprobada para crear publicaciones."

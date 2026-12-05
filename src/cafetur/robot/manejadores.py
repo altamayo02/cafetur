@@ -18,6 +18,7 @@ from ..modelos import Usuario
 from ..servicios import identidad
 from ..servicios import publicaciones as servicio_publicaciones
 from ..servicios import solicitudes as servicio_solicitudes
+from . import roles
 from .comandos import sincronizar_comandos
 
 FabricaSesiones = async_sessionmaker[AsyncSession]
@@ -48,37 +49,39 @@ def puede_solicitar_cuenta(usuario: Usuario) -> bool:
 
 def teclado_principal(
     usuario: Usuario,
+    rol: str,
     pendientes: int = 0,
     publicaciones_pendientes: int = 0,
     solicitudes_abiertas: int = 0,
     autoaceptadas: int = 0,
+    cambiar_rol: bool = False,
 ) -> InlineKeyboardMarkup:
-    """Teclado del menú principal según el rol del usuario."""
+    """Teclado del menú principal según el rol visible."""
     filas = [
         [InlineKeyboardButton(text="🏞️ Destinos", callback_data="destinos")],
         [InlineKeyboardButton(text="📅 Agenda de eventos", callback_data="agenda")],
-        [InlineKeyboardButton(text="📨 Mis solicitudes", callback_data="sol:mias")],
     ]
-    if puede_solicitar_cuenta(usuario):
-        filas.append(
-            [
-                InlineKeyboardButton(
-                    text="🏪 Quiero ser prestador",
-                    callback_data="prestador:solicitar",
-                )
-            ]
-        )
-    if usuario.rol in ("prestador", "administrador"):
+    if rol == "visitante":
+        filas.append([InlineKeyboardButton(text="📨 Mis solicitudes", callback_data="sol:mias")])
+        if puede_solicitar_cuenta(usuario):
+            filas.append(
+                [
+                    InlineKeyboardButton(
+                        text="🏪 Quiero ser prestador",
+                        callback_data="prestador:solicitar",
+                    )
+                ]
+            )
+    elif rol == "prestador":
         filas.append(
             [InlineKeyboardButton(text="🏷️ Mis publicaciones", callback_data="publicaciones:lista")]
         )
-    if usuario.prestador is not None and usuario.rol in ("prestador", "administrador"):
-        etiqueta_bandeja = "📥 Bandeja de solicitudes"
-        if solicitudes_abiertas:
-            etiqueta_bandeja += f" ({solicitudes_abiertas})"
-        filas.append([InlineKeyboardButton(text=etiqueta_bandeja, callback_data="sol:bandeja")])
-    filas.append([InlineKeyboardButton(text="👤 Mi cuenta", callback_data="cuenta")])
-    if usuario.rol == "administrador":
+        if usuario.prestador is not None:
+            etiqueta_bandeja = "📥 Bandeja de solicitudes"
+            if solicitudes_abiertas:
+                etiqueta_bandeja += f" ({solicitudes_abiertas})"
+            filas.append([InlineKeyboardButton(text=etiqueta_bandeja, callback_data="sol:bandeja")])
+    elif rol == "administrador":
         etiqueta = "🛡️ Solicitudes pendientes"
         if pendientes:
             etiqueta += f" ({pendientes})"
@@ -101,6 +104,9 @@ def teclado_principal(
         filas.append(
             [InlineKeyboardButton(text="📋 Todas las solicitudes", callback_data="sol:todas")]
         )
+    filas.append([InlineKeyboardButton(text="👤 Mi cuenta", callback_data="cuenta")])
+    if cambiar_rol:
+        filas.append([InlineKeyboardButton(text="🔁 Cambiar rol", callback_data="rol:menu")])
     return InlineKeyboardMarkup(inline_keyboard=filas)
 
 
@@ -117,20 +123,22 @@ def texto_bienvenida(usuario: Usuario) -> str:
     )
 
 
-def texto_cuenta(usuario: Usuario) -> str:
-    """Ficha de la cuenta: rol, identificador y estado de prestador."""
+def texto_cuenta(usuario: Usuario, rol: str) -> str:
+    """Ficha de la cuenta: rol visible, identificador y estado de prestador."""
     lineas = [
         "<b>👤 Mi cuenta</b>",
         "",
         f"Nombre: {_texto(usuario.nombre) or 'Sin nombre'}",
         f"Identificador de Telegram: <code>{usuario.identificador_telegram}</code>",
-        f"Rol: {ETIQUETAS_ROL.get(usuario.rol, usuario.rol)}",
+        f"Rol en el robot: {ETIQUETAS_ROL.get(rol, rol)}",
     ]
+    if rol != usuario.rol:
+        lineas.append(f"Rol real de permisos: {ETIQUETAS_ROL.get(usuario.rol, usuario.rol)}")
 
     prestador = usuario.prestador
     if prestador is None:
         lineas.append("Cuenta de prestador: sin solicitudes.")
-        if puede_solicitar_cuenta(usuario):
+        if rol == "visitante" and puede_solicitar_cuenta(usuario):
             lineas.append("Usa /prestador para solicitar una cuenta.")
     else:
         estado = ETIQUETAS_ESTADO.get(prestador.estado, prestador.estado)
@@ -153,33 +161,79 @@ def texto_cuenta(usuario: Usuario) -> str:
     return "\n".join(lineas)
 
 
-def texto_ayuda(usuario: Usuario) -> str:
-    """Lista de comandos disponible según el rol."""
+def texto_ayuda(usuario: Usuario, rol: str, cambiar_rol: bool = False) -> str:
+    """Lista de comandos disponible según el rol visible."""
     lineas = [
         "Comandos disponibles:",
         "/inicio — menú principal",
         "/destinos — explorar por municipio",
         "/agenda — próximos eventos",
-        "/solicitudes — consultar solicitudes",
-        "/cuenta — tu cuenta y tu rol",
     ]
-    if puede_solicitar_cuenta(usuario):
-        lineas.append("/prestador — solicitar cuenta de prestador")
-    if usuario.rol in ("prestador", "administrador"):
-        lineas.append("/publicaciones — gestionar tus publicaciones")
-        lineas.append("/bandeja — atender solicitudes recibidas")
-    if usuario.rol == "administrador":
-        lineas.append("/pendientes — revisar solicitudes de prestador")
-        lineas.append("/moderar — moderar publicaciones en revisión")
-        lineas.append("/autoaceptadas — moderar solicitudes autoaceptadas")
+    if rol == "visitante":
+        lineas.extend(
+            [
+                "/solicitudes — tus solicitudes enviadas",
+                "/cuenta — tu cuenta y tu rol",
+            ]
+        )
+        if puede_solicitar_cuenta(usuario):
+            lineas.append("/prestador — solicitar cuenta de prestador")
+    elif rol == "prestador":
+        lineas.extend(
+            [
+                "/publicaciones — gestionar tus publicaciones",
+                "/solicitudes — bandeja de solicitudes recibidas",
+                "/misolicitudes — solicitudes que enviaste",
+                "/cuenta — tu cuenta y tu rol",
+            ]
+        )
+    elif rol == "administrador":
+        lineas.extend(
+            [
+                "/pendientes — revisar solicitudes de prestador",
+                "/moderar — moderar publicaciones en revisión",
+                "/autoaceptadas — moderar solicitudes autoaceptadas",
+                "/solicitudes — consultar todas las solicitudes",
+                "/misolicitudes — solicitudes que enviaste",
+                "/cuenta — tu cuenta y tu rol",
+            ]
+        )
     lineas.extend(
         [
-            "/cancelar — cancelar una solicitud en curso",
+            "/cancelar — cancelar una conversación en curso",
             "/ayuda — esta ayuda",
             "/salud — estado del robot",
         ]
     )
+    if cambiar_rol:
+        lineas.append("/rol — cambiar el rol visible del robot")
     return "\n".join(lineas)
+
+
+def texto_selector_rol(actual: str) -> str:
+    """Explica el selector de rol visible."""
+    return (
+        "🔁 <b>Rol visible del robot</b>\n\n"
+        f"Ahora estás actuando como <b>{ETIQUETAS_ROL.get(actual, actual)}</b>.\n"
+        "Elige el flujo que quieres ver. Los permisos reales no cambian."
+    )
+
+
+def teclado_roles(actual: str) -> InlineKeyboardMarkup:
+    """Botones para cambiar el rol visible."""
+    filas = []
+    for rol in roles.ROLES_VISIBLES:
+        marca = "✅ " if rol == actual else ""
+        filas.append(
+            [
+                InlineKeyboardButton(
+                    text=f"{marca}{ETIQUETAS_ROL[rol]}",
+                    callback_data=f"rol:{rol}",
+                )
+            ]
+        )
+    filas.append([InlineKeyboardButton(text="🏠 Menú principal", callback_data="menu")])
+    return InlineKeyboardMarkup(inline_keyboard=filas)
 
 
 def _destino(evento: Message | CallbackQuery) -> Message | None:
@@ -205,45 +259,57 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
             await sesion.commit()
+            rol = roles.rol_visible(config, actor)
             pendientes = (
-                await identidad.contar_pendientes(sesion, actor)
-                if actor.rol == "administrador"
-                else 0
+                await identidad.contar_pendientes(sesion, actor) if rol == "administrador" else 0
             )
             publicaciones_pendientes = (
                 await servicio_publicaciones.contar_pendientes(sesion, actor)
-                if actor.rol == "administrador"
+                if rol == "administrador"
                 else 0
             )
             solicitudes_abiertas = (
                 await servicio_solicitudes.contar_abiertas_prestador(sesion, actor)
-                if actor.rol in ("prestador", "administrador")
+                if rol == "prestador"
                 else 0
             )
             autoaceptadas = (
                 await servicio_solicitudes.contar_autoaceptadas(sesion, actor)
-                if actor.rol == "administrador"
+                if rol == "administrador"
                 else 0
             )
             texto = texto_bienvenida(actor)
             teclado = teclado_principal(
                 actor,
+                rol,
                 pendientes,
                 publicaciones_pendientes,
                 solicitudes_abiertas,
                 autoaceptadas,
+                cambiar_rol=roles.puede_cambiar_rol(config, actor),
             )
         if mensaje.bot is not None:
-            await sincronizar_comandos(mensaje.bot, telegram.id, actor.rol)
+            await sincronizar_comandos(
+                mensaje.bot,
+                telegram.id,
+                rol,
+                incluir_rol=roles.puede_cambiar_rol(config, actor),
+            )
         await mensaje.answer(texto, reply_markup=teclado)
 
     async def _mostrar_cuenta(mensaje: Message, telegram: User) -> None:
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
             await sesion.commit()
-            texto = texto_cuenta(actor)
+            rol = roles.rol_visible(config, actor)
+            texto = texto_cuenta(actor, rol)
         if mensaje.bot is not None:
-            await sincronizar_comandos(mensaje.bot, telegram.id, actor.rol)
+            await sincronizar_comandos(
+                mensaje.bot,
+                telegram.id,
+                rol,
+                incluir_rol=roles.puede_cambiar_rol(config, actor),
+            )
         await mensaje.answer(texto)
 
     @router.message(CommandStart())
@@ -267,8 +333,29 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)
             await sesion.commit()
-            texto = texto_ayuda(actor)
+            rol = roles.rol_visible(config, actor)
+            texto = texto_ayuda(
+                actor,
+                rol,
+                cambiar_rol=roles.puede_cambiar_rol(config, actor),
+            )
         await mensaje.answer(texto)
+
+    @router.message(Command("rol"))
+    async def comando_rol(mensaje: Message) -> None:
+        """Muestra el selector de rol visible; solo en desarrollo."""
+        if mensaje.from_user is None:
+            return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, mensaje.from_user)
+            await sesion.commit()
+            if not roles.puede_cambiar_rol(config, actor):
+                await mensaje.answer(
+                    "Solo el administrador puede cambiar el rol visible en desarrollo."
+                )
+                return
+            actual = roles.rol_visible(config, actor)
+        await mensaje.answer(texto_selector_rol(actual), reply_markup=teclado_roles(actual))
 
     @router.message(Command("salud"))
     async def salud(mensaje: Message) -> None:
@@ -288,5 +375,49 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
         mensaje = _destino(callback)
         if mensaje is not None:
             await _mostrar_cuenta(mensaje, callback.from_user)
+
+    @router.callback_query(F.data == "rol:menu")
+    async def callback_rol_menu(callback: CallbackQuery) -> None:
+        await callback.answer()
+        mensaje = _destino(callback)
+        if mensaje is None:
+            return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            if not roles.puede_cambiar_rol(config, actor):
+                await mensaje.answer("Solo el administrador puede cambiar el rol visible.")
+                return
+            actual = roles.rol_visible(config, actor)
+        await mensaje.answer(texto_selector_rol(actual), reply_markup=teclado_roles(actual))
+
+    @router.callback_query(F.data.startswith("rol:"))
+    async def callback_rol(callback: CallbackQuery) -> None:
+        mensaje = _destino(callback)
+        valor = (callback.data or "").removeprefix("rol:")
+        if mensaje is None or valor not in roles.ROLES_VISIBLES:
+            await callback.answer()
+            return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            if not roles.puede_cambiar_rol(config, actor):
+                await callback.answer(
+                    "Solo el administrador puede cambiar el rol visible.",
+                    show_alert=True,
+                )
+                return
+            roles.fijar_rol_visible(callback.from_user.id, valor)
+            nuevo = roles.rol_visible(config, actor)
+        await callback.answer(f"Rol visible: {ETIQUETAS_ROL[nuevo]}")
+        if callback.bot is not None:
+            await sincronizar_comandos(
+                callback.bot,
+                callback.from_user.id,
+                nuevo,
+                incluir_rol=True,
+            )
+        await mensaje.answer(f"Ahora estás actuando como <b>{ETIQUETAS_ROL[nuevo]}</b>.")
+        await _mostrar_menu(mensaje, callback.from_user)
 
     return router

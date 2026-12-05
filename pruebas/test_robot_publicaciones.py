@@ -387,7 +387,7 @@ async def test_visitante_no_puede_gestionar_publicaciones(tmp_path: Path) -> Non
 
     try:
         await despachador.feed_update(robot, _mensaje(1, visitante, "/publicaciones"))
-        assert any("Solo los prestadores aprobados" in texto for _, texto in sesion_falsa.enviados)
+        assert any("Cambia al rol prestador" in texto for _, texto in sesion_falsa.enviados)
     finally:
         await robot.session.close()
         await motor.dispose()

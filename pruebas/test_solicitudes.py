@@ -6,10 +6,10 @@ import hmac
 import json
 import time
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, timedelta
-from datetime import time as hora
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -40,6 +40,10 @@ NORMAL = 202
 OTRO = 203
 VISITANTE = 211
 VISITANTE_DOS = 212
+BOGOTA = ZoneInfo("America/Bogota")
+AHORA = datetime(2026, 12, 5, 12, 0, tzinfo=BOGOTA)
+FECHA_VALIDA = date(2026, 12, 7)
+FECHA_DE_HOY = date(2026, 12, 5)
 
 
 def _datos_inicio(usuario_id: int, nombre: str = "Ana") -> str:
@@ -332,40 +336,43 @@ def test_reserva_calcula_vencimiento_y_valida_datos(
     async def caso() -> None:
         async with fabrica() as sesion:
             _, _, normal, visitante, _ = await _actores(sesion)
-            fecha = date.today() + timedelta(days=5)
+            assert solicitudes.fecha_minima_reserva(AHORA) == FECHA_VALIDA
             solicitud = await solicitudes.crear_solicitud(
                 sesion,
                 visitante,
                 _entrada(
                     escenario["pub_normal"],
                     tipo="reserva",
-                    fecha_deseada=fecha,
+                    fecha_deseada=FECHA_VALIDA,
                     cantidad_personas=2,
                 ),
+                ahora=AHORA,
             )
             await sesion.commit()
             assert solicitud.tipo == "reserva"
             assert solicitud.cantidad_personas == 2
-            esperado = datetime.combine(fecha, hora.min, tzinfo=UTC) - timedelta(hours=48)
-            assert solicitud.vence_en.replace(tzinfo=UTC) == esperado
+            esperado = datetime(2026, 12, 5, 23, 59, 59, tzinfo=BOGOTA)
+            assert solicitud.vence_en.replace(tzinfo=BOGOTA) == esperado
 
-            with pytest.raises(solicitudes.ErrorValidacionSolicitud):
-                await solicitudes.crear_solicitud(
-                    sesion,
-                    visitante,
-                    _entrada(
-                        escenario["pub_otro"],
-                        tipo="reserva",
-                        fecha_deseada=date.today() - timedelta(days=1),
-                        cantidad_personas=2,
-                    ),
-                )
+            for fecha_invalida in (FECHA_DE_HOY, date(2026, 12, 6)):
+                with pytest.raises(solicitudes.ErrorValidacionSolicitud):
+                    await solicitudes.crear_solicitud(
+                        sesion,
+                        visitante,
+                        _entrada(
+                            escenario["pub_otro"],
+                            tipo="reserva",
+                            fecha_deseada=fecha_invalida,
+                            cantidad_personas=2,
+                        ),
+                        ahora=AHORA,
+                    )
 
             with pytest.raises(ValueError):
                 _entrada(
                     escenario["pub_otro"],
                     tipo="reserva",
-                    fecha_deseada=date.today() + timedelta(days=2),
+                    fecha_deseada=FECHA_VALIDA,
                     cantidad_personas=0,
                 )
 
@@ -412,9 +419,10 @@ def test_autoaceptacion_y_moderacion(
                 _entrada(
                     escenario["pub_confianza"],
                     tipo="reserva",
-                    fecha_deseada=date.today() + timedelta(days=6),
+                    fecha_deseada=FECHA_VALIDA,
                     cantidad_personas=3,
                 ),
+                ahora=AHORA,
             )
             await sesion.commit()
             assert solicitud.estado == "aceptada_auto"
@@ -440,7 +448,15 @@ def test_autoaceptacion_y_moderacion(
             assert any("confirmada" in aviso.texto for aviso in avisos_visitante)
 
             segunda = await solicitudes.crear_solicitud(
-                sesion, visitante, _entrada(escenario["pub_confianza"])
+                sesion,
+                visitante,
+                _entrada(
+                    escenario["pub_confianza"],
+                    tipo="reserva",
+                    fecha_deseada=FECHA_VALIDA,
+                    cantidad_personas=2,
+                ),
+                ahora=AHORA,
             )
             with pytest.raises(solicitudes.ErrorValidacionSolicitud):
                 await solicitudes.moderar_solicitud(
@@ -455,6 +471,11 @@ def test_autoaceptacion_y_moderacion(
             )
             assert anulada.estado == "anulada"
             assert anulada.motivo == "No cumple las condiciones de confianza."
+
+            informacion = await solicitudes.crear_solicitud(
+                sesion, visitante, _entrada(escenario["pub_confianza"])
+            )
+            assert informacion.estado == "recibida"
             await sesion.commit()
 
     asyncio.run(caso())
@@ -468,7 +489,15 @@ def test_prestador_toma_y_responde(
         async with fabrica() as sesion:
             _, confianza, normal, visitante, visitante_dos = await _actores(sesion)
             solicitud = await solicitudes.crear_solicitud(
-                sesion, visitante, _entrada(escenario["pub_normal"])
+                sesion,
+                visitante,
+                _entrada(
+                    escenario["pub_normal"],
+                    tipo="reserva",
+                    fecha_deseada=FECHA_VALIDA,
+                    cantidad_personas=2,
+                ),
+                ahora=AHORA,
             )
             await sesion.commit()
 
@@ -496,6 +525,48 @@ def test_prestador_toma_y_responde(
 
             with pytest.raises(solicitudes.ErrorConflictoSolicitud):
                 await solicitudes.responder_solicitud(sesion, normal, solicitud.identificador, True)
+            await sesion.commit()
+
+    asyncio.run(caso())
+
+
+def test_prestador_responde_informacion(
+    fabrica: async_sessionmaker[AsyncSession],
+    escenario: dict[str, int],
+) -> None:
+    async def caso() -> None:
+        async with fabrica() as sesion:
+            _, _, normal, visitante, _ = await _actores(sesion)
+            solicitud = await solicitudes.crear_solicitud(
+                sesion, visitante, _entrada(escenario["pub_normal"])
+            )
+            await sesion.commit()
+
+            with pytest.raises(solicitudes.ErrorConflictoSolicitud):
+                await solicitudes.responder_solicitud(sesion, normal, solicitud.identificador, True)
+
+            respondida = await solicitudes.responder_informacion(
+                sesion,
+                normal,
+                solicitud.identificador,
+                "Sí, hay disponibilidad y el precio es de 250.000 por noche.",
+            )
+            assert respondida.estado == "respondida"
+            assert "250.000" in (respondida.respuesta or "")
+            assert [paso.estado_nuevo for paso in respondida.historial] == [
+                "recibida",
+                "en_revision",
+                "respondida",
+            ]
+            assert any(
+                "250.000" in aviso.texto
+                for aviso in await _avisos_de(sesion, visitante.identificador)
+            )
+
+            with pytest.raises(solicitudes.ErrorConflictoSolicitud):
+                await solicitudes.responder_informacion(
+                    sesion, normal, solicitud.identificador, "Otra respuesta distinta."
+                )
             await sesion.commit()
 
     asyncio.run(caso())
@@ -554,7 +625,15 @@ def test_cancelacion_solo_en_estados_abiertos(
                 await solicitudes.cancelar_solicitud(sesion, visitante, solicitud.identificador)
 
             otra = await solicitudes.crear_solicitud(
-                sesion, visitante, _entrada(escenario["pub_normal"])
+                sesion,
+                visitante,
+                _entrada(
+                    escenario["pub_normal"],
+                    tipo="reserva",
+                    fecha_deseada=FECHA_VALIDA,
+                    cantidad_personas=2,
+                ),
+                ahora=AHORA,
             )
             await solicitudes.tomar_solicitud(sesion, normal, otra.identificador)
             await solicitudes.responder_solicitud(sesion, normal, otra.identificador, True)
@@ -578,9 +657,10 @@ def test_vencimiento_marca_abiertas_y_avisa_a_ambas_partes(
                 _entrada(
                     escenario["pub_normal"],
                     tipo="reserva",
-                    fecha_deseada=date.today() + timedelta(days=1),
+                    fecha_deseada=FECHA_VALIDA,
                     cantidad_personas=2,
                 ),
+                ahora=AHORA,
             )
             informacion = await solicitudes.crear_solicitud(
                 sesion, visitante, _entrada(escenario["pub_otro"])
@@ -588,7 +668,10 @@ def test_vencimiento_marca_abiertas_y_avisa_a_ambas_partes(
             await sesion.commit()
             assert solicitud.estado == "recibida"
 
-            vencidas = await solicitudes.marcar_vencidas(sesion)
+            vencidas = await solicitudes.marcar_vencidas(
+                sesion,
+                ahora=datetime(2026, 12, 6, 12, 0, tzinfo=BOGOTA),
+            )
             await sesion.commit()
             assert [item.identificador for item in vencidas] == [solicitud.identificador]
             assert solicitud.estado == "vencida"
@@ -618,9 +701,10 @@ def test_trabajador_procesa_vencimientos_y_avisos(
                 _entrada(
                     escenario["pub_normal"],
                     tipo="reserva",
-                    fecha_deseada=date.today() + timedelta(days=1),
+                    fecha_deseada=FECHA_VALIDA,
                     cantidad_personas=2,
                 ),
+                ahora=AHORA,
             )
             await sesion.commit()
 
@@ -633,7 +717,11 @@ def test_trabajador_procesa_vencimientos_y_avisos(
                 return True
 
         bot = BotFalso()
-        vencidas, enviados, fallidos = await procesar_una_vez(bot, fabrica)
+        vencidas, enviados, fallidos = await procesar_una_vez(
+            bot,
+            fabrica,
+            ahora=datetime(2026, 12, 6, 12, 0, tzinfo=BOGOTA),
+        )
         assert vencidas == 1
         assert enviados == 3
         assert fallidos == 0
@@ -676,9 +764,10 @@ def test_bandeja_de_salida_envia_y_reintenta(
                 _entrada(
                     escenario["pub_otro"],
                     tipo="reserva",
-                    fecha_deseada=date.today() + timedelta(days=4),
+                    fecha_deseada=FECHA_VALIDA,
                     cantidad_personas=1,
                 ),
+                ahora=AHORA,
             )
             await sesion.commit()
 
@@ -711,7 +800,15 @@ def test_consultas_y_permisos(
                 sesion, visitante, _entrada(escenario["pub_normal"])
             )
             ajena = await solicitudes.crear_solicitud(
-                sesion, visitante_dos, _entrada(escenario["pub_confianza"])
+                sesion,
+                visitante_dos,
+                _entrada(
+                    escenario["pub_confianza"],
+                    tipo="reserva",
+                    fecha_deseada=FECHA_VALIDA,
+                    cantidad_personas=2,
+                ),
+                ahora=AHORA,
             )
             await sesion.commit()
 
@@ -891,3 +988,38 @@ def test_api_cancelacion_y_moderacion(
     )
     assert anulada.status_code == 200
     assert anulada.json()["estado"] == "anulada"
+
+
+def test_api_respuesta_de_informacion(
+    escenario: dict[str, int],
+    cliente_solicitudes: TestClient,
+) -> None:
+    cabeceras = {"X-Telegram-Init-Data": _datos_inicio(VISITANTE, "Visitante")}
+    creada = cliente_solicitudes.post(
+        "/api/v1/solicitudes",
+        json={
+            "tipo": "informacion",
+            "publicacion_id": escenario["pub_normal"],
+            "observaciones": "¿Tienen parqueadero y desayuno incluido?",
+        },
+        headers=cabeceras,
+    )
+    assert creada.status_code == 201, creada.text
+    identificador = creada.json()["identificador"]
+
+    cabeceras_normal = {"X-Telegram-Init-Data": _datos_inicio(NORMAL, "Normal")}
+    respondida = cliente_solicitudes.post(
+        f"/api/v1/solicitudes/{identificador}/responder-informacion",
+        json={"respuesta": "Sí, tenemos parqueadero y desayuno incluido."},
+        headers=cabeceras_normal,
+    )
+    assert respondida.status_code == 200, respondida.text
+    assert respondida.json()["estado"] == "respondida"
+    assert "desayuno" in respondida.json()["respuesta"]
+
+    detalle = cliente_solicitudes.get(
+        f"/api/v1/solicitudes/{identificador}",
+        headers=cabeceras,
+    )
+    assert detalle.status_code == 200
+    assert detalle.json()["respuesta"] == "Sí, tenemos parqueadero y desayuno incluido."

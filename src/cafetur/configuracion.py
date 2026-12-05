@@ -1,6 +1,8 @@
 """Configuración de Cafetur, leída de variables de entorno."""
 
 from functools import lru_cache
+from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,10 +26,20 @@ class Configuracion(BaseSettings):
     url_publica: str = "http://localhost:8000"
     identificador_administrador: int = 0
     directorio_medios: str = "./medios"
+    zona_horaria: str = "America/Bogota"
+    rol_visible: Literal["", "visitante", "prestador", "administrador"] = ""
 
     @property
     def es_produccion(self) -> bool:
         return self.entorno.lower() == "produccion"
+
+    @property
+    def es_desarrollo(self) -> bool:
+        return self.entorno.lower() == "desarrollo"
+
+    @property
+    def zona(self) -> ZoneInfo:
+        return ZoneInfo(self.zona_horaria)
 
     @property
     def token_telegram_configurado(self) -> bool:

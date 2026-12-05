@@ -21,6 +21,7 @@ from ..configuracion import Configuracion
 from ..modelos import Municipio, Prestador, Usuario
 from ..permisos import PermisoDenegado
 from ..servicios import identidad
+from . import roles
 from .avisos import enviar_aviso
 from .comandos import actualizar_comandos
 
@@ -224,6 +225,11 @@ def crear_router_prestadores(
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, telegram)
             await sesion.commit()
+            if roles.rol_visible(config, actor) != "visitante":
+                await mensaje.answer(
+                    "Cambia al rol visitante con /rol para solicitar una cuenta de prestador."
+                )
+                return
             prestador = actor.prestador
             if prestador is not None and prestador.estado == "aprobado":
                 await mensaje.answer("Tu cuenta de prestador ya está aprobada.")
@@ -264,6 +270,11 @@ def crear_router_prestadores(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)
+            if roles.rol_visible(config, actor) != "administrador":
+                await mensaje.answer(
+                    "Cambia al rol administrador con /rol para revisar solicitudes."
+                )
+                return
             try:
                 pendientes = await identidad.listar_pendientes(sesion, actor)
             except PermisoDenegado:
@@ -295,6 +306,13 @@ def crear_router_prestadores(
             return
 
         async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, callback.from_user)
+            await sesion.commit()
+            if roles.rol_visible(config, actor) != "visitante":
+                await mensaje.answer(
+                    "Cambia al rol visitante con /rol para solicitar una cuenta de prestador."
+                )
+                return
             municipio = await sesion.get(Municipio, identificador)
             if municipio is None or not municipio.activo:
                 await mensaje.answer("Ese municipio no está disponible.")
@@ -313,6 +331,11 @@ def crear_router_prestadores(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            if roles.rol_visible(config, actor) != "administrador":
+                await mensaje.answer(
+                    "Cambia al rol administrador con /rol para revisar solicitudes."
+                )
+                return
             try:
                 pendientes = await identidad.listar_pendientes(sesion, actor)
             except PermisoDenegado:
@@ -330,13 +353,19 @@ def crear_router_prestadores(
 
     @router.callback_query(F.data.startswith("admin:revisar:"))
     async def callback_revisar(callback: CallbackQuery) -> None:
-        await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "admin:revisar:")
         if mensaje is None or identificador is None:
+            await callback.answer()
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            if roles.rol_visible(config, actor) != "administrador":
+                await callback.answer(
+                    "Cambia al rol administrador con /rol para revisar.",
+                    show_alert=True,
+                )
+                return
             try:
                 prestador = await identidad.obtener_solicitud(sesion, identificador, actor)
             except PermisoDenegado:
@@ -351,6 +380,7 @@ def crear_router_prestadores(
                 await mensaje.answer(str(error))
                 return
             await sesion.commit()
+            await callback.answer()
             await mensaje.answer(
                 texto_detalle_solicitud(prestador),
                 reply_markup=teclado_decision(prestador),
@@ -364,6 +394,12 @@ def crear_router_prestadores(
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            if roles.rol_visible(config, actor) != "administrador":
+                await callback.answer(
+                    "Cambia al rol administrador con /rol para aprobar.",
+                    show_alert=True,
+                )
+                return
             try:
                 prestador = await identidad.aprobar_prestador(sesion, identificador, actor)
             except PermisoDenegado:
@@ -396,13 +432,19 @@ def crear_router_prestadores(
 
     @router.callback_query(F.data.startswith("admin:rechazar:"))
     async def callback_rechazar(callback: CallbackQuery, state: FSMContext) -> None:
-        await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "admin:rechazar:")
         if mensaje is None or identificador is None:
+            await callback.answer()
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, callback.from_user)
+            if roles.rol_visible(config, actor) != "administrador":
+                await callback.answer(
+                    "Cambia al rol administrador con /rol para rechazar.",
+                    show_alert=True,
+                )
+                return
             try:
                 prestador = await identidad.obtener_solicitud(sesion, identificador, actor)
             except PermisoDenegado:
@@ -419,6 +461,7 @@ def crear_router_prestadores(
             await sesion.commit()
             nombre = _texto(prestador.nombre_negocio)
 
+        await callback.answer()
         await state.set_state(EstadosPrestador.motivo_rechazo)
         await state.set_data({"prestador_id": identificador})
         await mensaje.answer(
@@ -439,6 +482,11 @@ def crear_router_prestadores(
 
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)
+            if roles.rol_visible(config, actor) != "visitante":
+                await mensaje.answer(
+                    "Cambia al rol visitante con /rol para solicitar una cuenta de prestador."
+                )
+                return
             try:
                 prestador = await identidad.solicitar_cuenta(
                     sesion,
@@ -471,6 +519,11 @@ def crear_router_prestadores(
 
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)
+            if roles.rol_visible(config, actor) != "administrador":
+                await mensaje.answer(
+                    "Cambia al rol administrador con /rol para rechazar solicitudes."
+                )
+                return
             try:
                 prestador = await identidad.rechazar_prestador(
                     sesion,
