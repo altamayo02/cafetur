@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cafetur · Reportes</title>
+    <link rel="stylesheet" href="estilos.css" />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  </head>
+  <body class="pagina-reportes">
+    <main class="contenedor">
+      <header class="cabecera">
+        <div>
+          <h1>📊 Reportes</h1>
+          <p id="subtitulo" class="ayuda"></p>
+        </div>
+        <button id="cerrar" class="boton boton-secundario boton-icono" type="button" aria-label="Cerrar">
+          ✕
+        </button>
+      </header>
+
+      <div id="error" class="error oculto" role="alert"></div>
+      <div id="cargando" class="cargando">Cargando reporte…</div>
+
+      <section id="contenido" class="oculto">
+        <div id="periodos" class="periodos" role="group" aria-label="Periodo del reporte"></div>
+
+        <div id="resumen" class="resumen-reportes"></div>
+
+        <div class="tarjeta">
+          <h2 class="titulo-seccion">Solicitudes por estado</h2>
+          <div id="estados" class="estados"></div>
+          <p id="sin-estados" class="ayuda oculto">No hay solicitudes en este periodo.</p>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="reportes.js"></script>
+  </body>
+</html>

@@ -142,6 +142,7 @@ sequenceDiagram
 - **Galería:** consume la API pública, navega imágenes con miniaturas, teclado y gestos.
 - **Mapa:** Leaflet con mosaicos de OpenStreetMap, marcador y una única atribución visible en el control de Leaflet. En el caso normal no ofrece un botón externo; solo muestra un enlace de respaldo, con su propia atribución, si faltan coordenadas o el mapa interactivo no carga.
 - **Formulario largo:** pasos para tipo, municipio, categoría, datos, contactos e imágenes posteriores; valida en el servidor con la misma API de publicaciones. El navegador solo ofrece validaciones básicas.
+- **Reportes:** `reportes.html` muestra tarjetas de publicaciones pendientes y publicadas, prestadores activos y solicitudes recibidas, con selector de 7, 30 o 90 días y desglose por estado. Consume `GET /api/v1/reportes` con `initData` firmado y solo responde al administrador.
 - **Identidad:** la mini aplicación envía `Telegram.WebApp.initData` en `X-Telegram-Init-Data`; el servidor aplica la misma validación HMAC y la misma matriz de permisos.
 - **Controles nativos:** `BackButton` en todas las páginas, `MainButton` en el formulario, colores del tema, háptica y `openLink` para abrir OpenStreetMap fuera de la mini app. Dentro de Telegram no se muestran botones de cierre duplicados; la X HTML solo queda como respaldo en el navegador. La dirección se muestra en el popup de Leaflet.
 - **Desarrollo:** `/api/v1/dev/init-data` firma una sesión del administrador solo en `entorno=desarrollo`, para probar desde el navegador. Se desactiva con `CAFETUR_PERMITIR_INIT_DATA_DEV=false`; en producción responde 404.
@@ -233,7 +234,8 @@ flowchart LR
 - **Contrato:** `ReporteOperativo` devuelve publicaciones pendientes y publicadas, prestadores activos, solicitudes recibidas y el desglose por estado.
 - **Rango:** por defecto los últimos 30 días; máximo 366. La fecha inicial no puede superar la final. Los conteos de publicaciones y prestadores son actuales; las solicitudes se filtran por fecha de creación.
 - **Permiso:** exige la capacidad `consultar_reportes`, exclusiva del administrador, tanto en la API como en el robot.
-- **Robot:** `/reportes` muestra el resumen y permite cambiar entre 7, 30 y 90 días con botones.
+- **Robot:** `/reportes` muestra el resumen y permite cambiar entre 7, 30 y 90 días con botones. Con HTTPS agrega **📊 Reporte visual**, que abre `reportes.html` como Mini App nativa; con HTTP lo marca como enlace externo y con localhost lo omite.
+- **Mini App:** las tarjetas y el desglose por estado se calculan con el mismo contrato; las fechas se interpretan en `America/Bogota`. La X solo aparece en el navegador y dentro de Telegram se usa el `BackButton`.
 - **Respaldos:** `cafetur-respaldo` crea una carpeta con la base de datos, los medios y un manifiesto `respaldo.json`. En SQLite copia el archivo; en PostgreSQL usa `pg_dump --format=custom`. El directorio se configura con `CAFETUR_DIRECTORIO_RESPALDOS`.
 - **Restauración:** se detienen los procesos, se reemplaza la base, se copian los medios, se aplica `alembic upgrade head` y se reinicia. La copia es consistente porque se toma con los procesos detenidos o con `pg_dump`.
 

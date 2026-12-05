@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from cafetur.modelos import Municipio
 from cafetur.robot.miniapp import boton_mini, es_url_miniapp_valida
+from cafetur.robot.reportes import teclado_reportes
 from cafetur.servicios.sesion import (
     ErrorSesion,
     crear_datos_inicio,
@@ -160,6 +161,7 @@ def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
         "/mini/galeria.html": "Galería",
         "/mini/mapa.html": "OpenStreetMap",
         "/mini/formulario.html": "Nueva publicación",
+        "/mini/reportes.html": "Reportes",
     }
     for ruta, texto in paginas.items():
         respuesta = cliente_miniapp.get(ruta)
@@ -169,3 +171,29 @@ def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
     formulario = cliente_miniapp.get("/mini/formulario.html").text
     assert 'id="cerrar-exito"' not in formulario
     assert ">Cerrar<" not in formulario
+
+    reportes = cliente_miniapp.get("/mini/reportes.html").text
+    assert 'id="periodos"' in reportes
+    assert 'id="resumen"' in reportes
+    assert 'id="estados"' in reportes
+    assert ">Cerrar<" not in reportes
+
+
+def test_teclado_reportes_abre_mini_app_segun_url() -> None:
+    web = teclado_reportes(30, "https://cafetur.test")
+    primer = web.inline_keyboard[0][0]
+    assert primer.web_app is not None
+    assert primer.web_app.url == "https://cafetur.test/mini/reportes.html"
+
+    externo = teclado_reportes(7, "http://192.168.1.90:8000")
+    primer = externo.inline_keyboard[0][0]
+    assert primer.web_app is None
+    assert "externo" in primer.text
+    assert primer.url == "http://192.168.1.90:8000/mini/reportes.html"
+
+    local = teclado_reportes(90, "http://localhost:8000")
+    assert all(
+        boton.web_app is None and "reportes.html" not in (boton.url or "")
+        for fila in local.inline_keyboard
+        for boton in fila
+    )

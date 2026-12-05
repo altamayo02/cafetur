@@ -169,13 +169,14 @@ El municipio del perfil del prestador y el municipio de cada publicación son in
 
 ### Mini aplicaciones
 
-El servidor publica tres páginas en `/mini`:
+El servidor publica cuatro páginas en `/mini`:
 
 - `galeria.html?id=<publicación>`: galería navegable con miniaturas, teclado y gestos.
 - `mapa.html?id=<publicación>`: mapa Leaflet con mosaicos de OpenStreetMap y atribución.
 - `formulario.html`: formulario de publicación por pasos, con validación en el servidor.
+- `reportes.html`: reporte operativo del administrador con selector de 7, 30 o 90 días.
 
-El robot agrega **Galería** y **Ver mapa** en las fichas cuando hay imágenes o coordenadas, y el prestador puede abrir el formulario con `/formulario` o desde **Mis publicaciones**. La galería y el mapa consumen la API pública; el formulario usa `initData` firmado y la misma API de publicaciones.
+El robot agrega **Galería** y **Ver mapa** en las fichas cuando hay imágenes o coordenadas, y el prestador puede abrir el formulario con `/formulario` o desde **Mis publicaciones**. El administrador abre el reporte visual con **📊 Reporte visual** desde `/reportes`. La galería y el mapa consumen la API pública; el formulario y los reportes usan `initData` firmado.
 
 Con HTTPS, los botones son `web_app` y se abren **dentro de Telegram** como Mini Apps nativas. Las páginas usan `BackButton`, `MainButton` en el formulario, colores del tema, háptica y `openLink` para el mapa. Dentro de Telegram no se muestran botones de cierre duplicados: se usan el botón atrás nativo y la X de Telegram. La dirección del lugar aparece en el popup del mapa; solo el bloque de respaldo repite la referencia si no hay mapa.
 
@@ -220,7 +221,7 @@ Inicia el servidor y registra el webhook:
 
 ## Reportes operativos
 
-El administrador consulta `/reportes` en el robot o `GET /api/v1/reportes` en la API. El reporte devuelve publicaciones pendientes y publicadas, prestadores activos, solicitudes recibidas en el rango y el desglose por estado. En el robot se ofrecen periodos de 7, 30 y 90 días; en la API se aceptan `desde` y `hasta` (por defecto, los últimos 30 días, con un máximo de 366).
+El administrador consulta `/reportes` en el robot o `GET /api/v1/reportes` en la API. El reporte devuelve publicaciones pendientes y publicadas, prestadores activos, solicitudes recibidas en el rango y el desglose por estado. En el robot se ofrecen periodos de 7, 30 y 90 días; en la API se aceptan `desde` y `hasta` (por defecto, los últimos 30 días, con un máximo de 366). Con HTTPS, el botón **📊 Reporte visual** abre `reportes.html` como Mini App nativa; con HTTP se muestra como enlace externo y con localhost se omite.
 
 ## Respaldos
 
@@ -250,7 +251,7 @@ Para restaurar: detén servidor y robot, reemplaza la base por el archivo del re
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 118 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, cabeceras de seguridad y límites de solicitudes abiertas.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 119 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, cabeceras de seguridad y límites de solicitudes abiertas.
 
 ## Contenedores
 

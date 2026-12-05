@@ -363,6 +363,104 @@ body.pagina-mapa .mapa {
   text-align: center;
 }
 
+body.pagina-reportes .cabecera {
+  margin-bottom: 12px;
+}
+
+.periodos {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 16px;
+}
+
+.periodos .boton {
+  min-height: 42px;
+  padding: 8px 10px;
+}
+
+.periodos .boton.activo {
+  background: var(--boton);
+  border-color: var(--boton);
+  color: var(--boton-texto);
+}
+
+.resumen-reportes {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  margin-bottom: 16px;
+}
+
+.kpi {
+  background: var(--tarjeta);
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  display: grid;
+  gap: 2px;
+  padding: 14px;
+}
+
+.kpi-etiqueta {
+  color: var(--secundario);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.kpi-valor {
+  font-size: 1.85rem;
+  line-height: 1.1;
+}
+
+.kpi-detalle {
+  color: var(--secundario);
+  font-size: 0.85rem;
+}
+
+.titulo-seccion {
+  font-size: 1.05rem;
+  margin: 0 0 14px;
+}
+
+.estados {
+  display: grid;
+  gap: 12px;
+}
+
+.estado-fila {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.estado-nombre {
+  font-weight: 600;
+}
+
+.estado-total {
+  color: var(--secundario);
+  font-weight: 700;
+}
+
+.barra-estado {
+  background: var(--borde);
+  border-radius: 999px;
+  height: 8px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+.barra-estado > span {
+  background: var(--boton);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
 @media (max-width: 520px) {
   .contacto {
     grid-template-columns: 1fr;

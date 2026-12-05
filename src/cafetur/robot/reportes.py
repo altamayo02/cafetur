@@ -19,6 +19,7 @@ from ..configuracion import Configuracion
 from ..esquemas.reportes import ReporteOperativo
 from ..permisos import PermisoDenegado
 from ..servicios import identidad, reportes
+from .miniapp import boton_mini
 
 FabricaSesiones = async_sessionmaker[AsyncSession]
 PERIODOS = (7, 30, 90)
@@ -58,9 +59,12 @@ def texto_reporte(reporte: ReporteOperativo) -> str:
     return "\n".join(lineas)
 
 
-def teclado_reportes(periodo: int) -> InlineKeyboardMarkup:
-    """Botones para cambiar el periodo del reporte."""
+def teclado_reportes(periodo: int, url_publica: str = "") -> InlineKeyboardMarkup:
+    """Botones del reporte y acceso a la mini app visual."""
     filas = []
+    boton = boton_mini("📊 Reporte visual", url_publica, "reportes.html")
+    if boton is not None:
+        filas.append([boton])
     for dias in PERIODOS:
         marca = "✅ " if dias == periodo else ""
         filas.append(
@@ -111,7 +115,7 @@ def crear_router_reportes(
             await sesion.commit()
         await mensaje.answer(
             texto_reporte(reporte),
-            reply_markup=teclado_reportes(periodo),
+            reply_markup=teclado_reportes(periodo, config.url_publica),
         )
 
     @router.message(Command("reportes"))

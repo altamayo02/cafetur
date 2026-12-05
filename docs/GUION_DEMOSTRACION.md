@@ -69,7 +69,7 @@ flowchart LR
 2. Usa `/moderar` y aprueba o rechaza la publicación.
 3. Usa `/autoaceptadas` para moderar reservas autoaceptadas.
 4. Usa `/solicitudes` para consultar todas las solicitudes.
-5. Usa `/reportes` y cambia el periodo entre 7, 30 y 90 días.
+5. Usa `/reportes`, abre **📊 Reporte visual** y cambia el periodo entre 7, 30 y 90 días.
 
 ## 4. Respaldos
 
