@@ -24,6 +24,7 @@ from .imagen import Imagen
 from .municipio import Municipio
 
 if TYPE_CHECKING:
+    from .historial import HistorialEstado
     from .prestador import Prestador
 
 
@@ -69,11 +70,24 @@ class Publicacion(ModeloConFechas, Base):
         back_populates="publicacion",
         cascade="all, delete-orphan",
     )
+    historial: Mapped[list[HistorialEstado]] = relationship(
+        back_populates="publicacion",
+        cascade="all, delete-orphan",
+        order_by="HistorialEstado.identificador",
+    )
 
     __mapper_args__ = {
         "polymorphic_on": tipo,
         "polymorphic_identity": "publicacion",
     }
+
+    @property
+    def motivo_rechazo(self) -> str | None:
+        """Motivo del último rechazo registrado en el historial."""
+        for entrada in reversed(self.historial):
+            if entrada.estado_nuevo == "rechazado":
+                return entrada.motivo
+        return None
 
 
 class Atractivo(Publicacion):

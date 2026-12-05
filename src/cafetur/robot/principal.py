@@ -14,6 +14,7 @@ from ..registro import configurar_registro
 from .catalogo import crear_router_catalogo
 from .manejadores import crear_router_principal
 from .prestadores import crear_router_prestadores
+from .publicaciones import crear_router_publicaciones
 
 registro = logging.getLogger(__name__)
 
@@ -30,7 +31,8 @@ def crear_robot(
     despachador = Dispatcher()
     despachador.include_router(crear_router_principal(config, fabrica_sesiones))
     despachador.include_router(crear_router_prestadores(config, fabrica_sesiones))
-    despachador.include_router(crear_router_catalogo(fabrica_sesiones))
+    despachador.include_router(crear_router_publicaciones(config, fabrica_sesiones))
+    despachador.include_router(crear_router_catalogo(config, fabrica_sesiones))
     return robot, despachador
 
 

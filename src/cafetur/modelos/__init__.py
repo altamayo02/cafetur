@@ -3,6 +3,7 @@
 from .base import Base, ModeloConFechas
 from .categoria import Categoria
 from .contacto import Contacto
+from .historial import HistorialEstado
 from .imagen import Imagen
 from .municipio import Municipio
 from .prestador import Prestador
@@ -16,6 +17,7 @@ __all__ = [
     "Contacto",
     "Establecimiento",
     "Evento",
+    "HistorialEstado",
     "Imagen",
     "ModeloConFechas",
     "Municipio",

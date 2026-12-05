@@ -2,14 +2,16 @@
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from .base_datos import crear_fabrica_sesiones, crear_motor
 from .configuracion import obtener_configuracion
 from .registro import configurar_registro
 from .robot.principal import crear_robot
-from .rutas import catalogo, identidad, salud, telegram
+from .rutas import catalogo, identidad, publicaciones, salud, telegram
 
 registro = logging.getLogger(__name__)
 
@@ -44,13 +46,23 @@ async def ciclo_vida(app: FastAPI):
 
 def crear_aplicacion() -> FastAPI:
     """Crea la aplicación de FastAPI."""
+    config = obtener_configuracion()
+    directorio_medios = Path(config.directorio_medios)
+    directorio_medios.mkdir(parents=True, exist_ok=True)
+
     aplicacion = FastAPI(
         title="Cafetur",
         description="Plataforma de promoción turística del Eje Cafetero.",
         version="0.1.0",
         lifespan=ciclo_vida,
     )
+    aplicacion.mount(
+        "/medios",
+        StaticFiles(directory=directorio_medios),
+        name="medios",
+    )
     aplicacion.include_router(salud.router)
+    aplicacion.include_router(publicaciones.router)
     aplicacion.include_router(catalogo.router)
     aplicacion.include_router(identidad.router)
     aplicacion.include_router(telegram.router)

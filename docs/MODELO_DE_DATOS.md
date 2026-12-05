@@ -125,12 +125,12 @@ erDiagram
     HISTORIAL_ESTADO {
         entero identificador PK
         entero publicacion_id FK
-        entero solicitud_id FK
         texto estado_anterior
         texto estado_nuevo
         texto motivo
         entero responsable_id FK
         fecha creado_en
+        fecha actualizado_en
     }
 ```
 
@@ -194,6 +194,8 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 ## 7. Reglas de integridad
 
 - Toda `PUBLICACION` tiene exactamente un detalle según su tipo.
+- Cada cambio de estado de `PUBLICACION` genera una fila en `HISTORIAL_ESTADO` con el estado anterior, el nuevo, el responsable y el motivo cuando aplique.
+- `IMAGEN.ruta` acepta una dirección `http(s)` o una ruta `/medios/<archivo>`; una publicación admite máximo 8 imágenes y solo una principal.
 - `SOLICITUD.fecha_deseada` no puede ser anterior a la fecha de creación.
 - `SOLICITUD.cantidad_personas` debe ser mayor que cero.
 - `SOLICITUD.vence_en` se calcula como 48 horas antes de `fecha_deseada`.

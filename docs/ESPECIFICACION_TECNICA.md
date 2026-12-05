@@ -159,6 +159,15 @@ sequenceDiagram
     end
 ```
 
+Reglas implementadas en el servicio de publicaciones:
+
+- **Máquina de estados:** `borrador → pendiente`, `pendiente → publicado | rechazado`, `rechazado → pendiente`, `publicado → pendiente | archivado`; `archivado` es terminal. Cada transición queda en `HISTORIAL_ESTADO` con su responsable y motivo.
+- **Autorización:** el prestador aprobado gestiona solo sus publicaciones; el administrador ve todas, aprueba, rechaza y archiva. Las rutas y el robot consultan la matriz de permisos antes de actuar.
+- **Duplicados:** el nombre normalizado es único por municipio en cualquier estado, incluidos borradores y publicaciones archivadas.
+- **Edición:** un borrador sigue en borrador y una publicación pendiente sigue pendiente; editar una publicada o rechazada la devuelve a `pendiente` para una nueva revisión.
+- **Imágenes:** máximo 8 por publicación, con una principal; al retirar la principal se promueve la siguiente. Se aceptan direcciones `http(s)` o rutas `/medios/<archivo>`.
+- **Medios (DA-08):** el adaptador local guarda las fotos en `CAFETUR_DIRECTORIO_MEDIOS`, las sirve en `/medios` y rechaza formatos distintos de JPG, PNG o WebP o archivos de más de 5 MB. El robot descarga la foto de Telegram y la envía después con `FSInputFile`.
+
 ## 11. Despliegue
 
 ```mermaid

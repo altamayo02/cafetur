@@ -23,6 +23,7 @@ class Configuracion(BaseSettings):
     secreto_webhook: str = ""
     url_publica: str = "http://localhost:8000"
     identificador_administrador: int = 0
+    directorio_medios: str = "./medios"
 
     @property
     def es_produccion(self) -> bool:

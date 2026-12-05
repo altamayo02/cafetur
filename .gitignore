@@ -225,3 +225,6 @@ __marimo__/
 # Base de datos local de Cafetur
 *.db
 *.db-journal
+
+# Medios cargados en desarrollo
+/medios/

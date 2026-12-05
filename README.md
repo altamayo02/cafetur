@@ -9,8 +9,9 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 0 · Cimientos | Validado por el estudiante el 2026-12-04. |
 | 1 · Catálogo público | Validado por el estudiante el 2026-12-03. |
 | 2 · Identidad y prestadores | Validado por el estudiante el 2026-12-05. |
+| 3 · Publicaciones propias y validación | Implementado; pendiente de validación del estudiante. |
 
-El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot.
+El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot.
 
 ## Requisitos
 
@@ -58,15 +59,27 @@ También existe el comando `cafetur-sembrar` si el entorno virtual se instaló d
 | `GET` | `/api/v1/categorias` | Categorías activas. |
 | `GET` | `/api/v1/yo` | Cuenta, rol y capacidades del usuario autenticado. |
 | `POST` | `/api/v1/prestadores/solicitud` | Solicitud de cuenta de prestador del usuario autenticado. |
+| `GET` | `/api/v1/publicaciones/propias` | Publicaciones propias; el administrador ve todas. |
+| `POST` | `/api/v1/publicaciones` | Crea una publicación en borrador. |
+| `GET` | `/api/v1/publicaciones/propias/{identificador}` | Detalle propio con imágenes, contactos e historial. |
+| `PUT` | `/api/v1/publicaciones/propias/{identificador}` | Edita una publicación propia. |
+| `POST` | `/api/v1/publicaciones/propias/{identificador}/enviar` | Envía un borrador o una rechazada a validación. |
+| `POST` | `/api/v1/publicaciones/propias/{identificador}/imagenes` | Agrega una imagen por URL o ruta `/medios`. |
+| `DELETE` | `/api/v1/publicaciones/propias/{identificador}/imagenes/{imagen_id}` | Retira una imagen propia. |
+| `GET` | `/api/v1/publicaciones/pendientes` | Publicaciones en revisión; solo el administrador. |
+| `POST` | `/api/v1/publicaciones/{identificador}/aprobar` | Publica una publicación pendiente; solo el administrador. |
+| `POST` | `/api/v1/publicaciones/{identificador}/rechazar` | Rechaza con motivo; solo el administrador. |
+| `POST` | `/api/v1/publicaciones/{identificador}/archivar` | Archiva una publicación publicada; solo el administrador. |
 | `POST` | `/telegram/webhook` | Actualizaciones de Telegram en producción. |
 
-Las rutas de identidad exigen la cabecera `X-Telegram-Init-Data` con los datos firmados que entrega una mini aplicación de Telegram. Sin firma válida responden `401`. La documentación interactiva queda en `http://localhost:8000/docs`.
+Las rutas de identidad y de publicaciones propias exigen la cabecera `X-Telegram-Init-Data` con los datos firmados que entrega una mini aplicación de Telegram. Sin firma válida responden `401`. La documentación interactiva queda en `http://localhost:8000/docs`.
 
 ## Robot de Telegram
 
 1. Copia `.env.example` a `.env` y completa `CAFETUR_TOKEN_TELEGRAM` con el token que entrega BotFather.
 2. Para aprobar solicitudes de prestador, envía `/cuenta` al robot, copia el identificador de Telegram que aparece y guárdalo en `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`. Sin este valor no hay administrador y las solicitudes no se pueden aprobar.
-3. En desarrollo, recibe actualizaciones por sondeo:
+3. Opcional: ajusta `CAFETUR_DIRECTORIO_MEDIOS` si quieres guardar las imágenes en otra carpeta; por defecto se usa `./medios`.
+4. En desarrollo, recibe actualizaciones por sondeo:
 
 ```powershell
 .venv\Scripts\cafetur-robot
@@ -83,14 +96,18 @@ Comandos y acciones:
 | `/agenda` o `/eventos` | Próximos eventos con fecha, lugar y acceso al detalle. |
 | `/cuenta` | Rol, identificador de Telegram y estado de la cuenta de prestador. |
 | `/prestador` | Solicitar una cuenta de prestador; pide municipio y nombre del negocio. |
+| `/publicaciones` | Gestionar publicaciones propias: crear, editar, cargar imágenes y enviar a validación. |
 | `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
+| `/pendientes-publicaciones` | Moderar publicaciones en revisión; solo para el administrador. |
 | `/cancelar` | Cancelar una solicitud o un rechazo en curso. |
 | `/ayuda` | Lista de comandos según el rol. |
 | `/salud` | Confirma que el robot está operativo. |
 
-Las fichas muestran descripción, horarios o servicios cuando existen, dirección, enlace a OpenStreetMap, contactos e imagen si la publicación tiene una URL válida.
+Las fichas muestran descripción, horarios o servicios cuando existen, dirección, enlace a OpenStreetMap, contactos e imagen si la publicación tiene una URL válida. Las imágenes guardadas localmente se envían con `FSInputFile` desde el directorio configurado en `CAFETUR_DIRECTORIO_MEDIOS` (por defecto `./medios`) y se publican en `/medios`.
 
 El flujo de prestador valida el nombre del negocio (único por municipio, normalizado), avisa al administrador y le permite aprobar o rechazar con motivo. El solicitante recibe el resultado por el mismo robot. Toda la autorización se evalúa en el servidor con la matriz de permisos.
+
+El flujo de publicaciones propias permite al prestador aprobado crear borradores, editarlos, cargar hasta 8 imágenes y enviarlos a revisión. El administrador recibe un aviso, revisa la ficha y puede aprobar, rechazar con motivo o archivar; el prestador recibe el resultado por el robot. Cada transición queda registrada en el historial de estados.
 
 ### Webhook para producción
 
@@ -134,15 +151,16 @@ src/cafetur/
 ├── registro.py
 ├── base_datos.py
 ├── modelos/          Entidades y herencia por tipo de publicación
-├── esquemas/         Contratos de respuesta
-├── servicios/        Catálogo, identidad y validación de sesión
-├── rutas/            Salud, catálogo, identidad y webhook
-├── robot/            Comandos, botones, exploración y cuentas de prestador
+├── esquemas/         Contratos de entrada y respuesta
+├── servicios/        Catálogo, identidad, publicaciones, medios y sesión
+├── rutas/            Salud, catálogo, identidad, publicaciones y webhook
+├── robot/            Comandos, catálogo, prestadores y publicaciones
 ├── utilidades/       Normalización de texto
 ├── permisos.py       Matriz de capacidades por rol
 ├── semilla.py        Datos de demostración
 └── servidor.py
 migraciones/          Migraciones de Alembic
+medios/               Imágenes cargadas en desarrollo (ignorada por git)
 pruebas/              Pruebas automatizadas
 docs/                 Especificaciones, decisiones y plan
 ```
@@ -151,7 +169,7 @@ docs/                 Especificaciones, decisiones y plan
 
 - Todo el proyecto está en español: documentación, mensajes, rutas, tablas e identificadores.
 - Los municipios sin publicaciones publicadas y el contenido de municipios inactivos no aparecen en el catálogo.
-- Las imágenes sembradas son marcadores de posición; la carga y validación de imágenes reales corresponde a un incremento posterior.
+- Las imágenes sembradas son marcadores de posición. Las imágenes reales cargadas desde el robot se guardan en `CAFETUR_DIRECTORIO_MEDIOS` y se sirven bajo `/medios`.
 - El rol de administrador se resuelve por `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`; un administrador también puede solicitar cuenta de prestador.
 
 ## Documentación

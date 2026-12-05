@@ -10,7 +10,7 @@ from ..esquemas.identidad import CuentaDetalle, PrestadorResumen, SolicitudCuent
 from ..modelos import Usuario
 from ..permisos import PermisoDenegado
 from ..servicios import identidad
-from ..servicios.sesion import ErrorSesion, nombre_de_telegram, validar_datos_inicio
+from .dependencias import actor_actual
 
 router = APIRouter(prefix="/api/v1", tags=["identidad"])
 
@@ -19,21 +19,7 @@ Sesion = Annotated[AsyncSession, Depends(obtener_sesion)]
 
 async def _actor(request: Request, sesion: AsyncSession, datos_inicio: str | None) -> Usuario:
     """Resuelve el usuario a partir de los datos firmados de Telegram."""
-    config = request.app.state.configuracion
-    try:
-        telegram = validar_datos_inicio(datos_inicio, config.token_telegram)
-    except ErrorSesion as error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(error),
-        ) from error
-
-    return await identidad.resolver_usuario(
-        sesion,
-        telegram["id"],
-        nombre_de_telegram(telegram),
-        config.identificador_administrador,
-    )
+    return await actor_actual(request, sesion, datos_inicio)
 
 
 @router.get("/yo", response_model=CuentaDetalle)

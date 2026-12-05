@@ -10,14 +10,16 @@ from aiogram.filters import Command
 from aiogram.types import (
     CallbackQuery,
     ErrorEvent,
+    FSInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from ..configuracion import Configuracion
 from ..esquemas.catalogo import EventoResumen, MunicipioDetalle, PublicacionDetalle
-from ..servicios import catalogo
+from ..servicios import catalogo, medios
 
 registro = logging.getLogger(__name__)
 
@@ -239,7 +241,10 @@ def _vista_agenda(eventos: list[EventoResumen]) -> tuple[str, InlineKeyboardMark
     return "\n".join(lineas), InlineKeyboardMarkup(inline_keyboard=botones)
 
 
-def crear_router_catalogo(fabrica_sesiones: FabricaSesiones) -> Router:
+def crear_router_catalogo(
+    config: Configuracion,
+    fabrica_sesiones: FabricaSesiones,
+) -> Router:
     """Crea el router que permite explorar el catálogo desde Telegram."""
     router = Router(name="catalogo")
 
@@ -303,10 +308,17 @@ def crear_router_catalogo(fabrica_sesiones: FabricaSesiones) -> Router:
 
         texto, teclado = _vista_publicacion(detalle)
         imagen = detalle.imagen_principal
+        foto: str | FSInputFile | None = None
         if imagen and imagen.startswith(("http://", "https://")):
+            foto = imagen
+        elif imagen and imagen.startswith("/medios/"):
+            ruta = medios.ruta_absoluta(imagen, config)
+            if ruta is not None and ruta.exists():
+                foto = FSInputFile(ruta)
+        if foto is not None:
             try:
                 await mensaje.answer_photo(
-                    photo=imagen,
+                    photo=foto,
                     caption=texto[:1000],
                     reply_markup=teclado,
                 )

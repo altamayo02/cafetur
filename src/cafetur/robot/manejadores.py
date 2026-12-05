@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ..configuracion import Configuracion
 from ..modelos import Usuario
 from ..servicios import identidad
+from ..servicios import publicaciones as servicio_publicaciones
 
 FabricaSesiones = async_sessionmaker[AsyncSession]
 
@@ -43,7 +44,11 @@ def puede_solicitar_cuenta(usuario: Usuario) -> bool:
     return usuario.prestador is None or usuario.prestador.estado == "rechazado"
 
 
-def teclado_principal(usuario: Usuario, pendientes: int = 0) -> InlineKeyboardMarkup:
+def teclado_principal(
+    usuario: Usuario,
+    pendientes: int = 0,
+    publicaciones_pendientes: int = 0,
+) -> InlineKeyboardMarkup:
     """Teclado del menú principal según el rol del usuario."""
     filas = [
         [InlineKeyboardButton(text="🏞️ Destinos", callback_data="destinos")],
@@ -58,12 +63,27 @@ def teclado_principal(usuario: Usuario, pendientes: int = 0) -> InlineKeyboardMa
                 )
             ]
         )
+    if usuario.rol in ("prestador", "administrador"):
+        filas.append(
+            [InlineKeyboardButton(text="🏷️ Mis publicaciones", callback_data="publicaciones:lista")]
+        )
     filas.append([InlineKeyboardButton(text="👤 Mi cuenta", callback_data="cuenta")])
     if usuario.rol == "administrador":
         etiqueta = "🛡️ Solicitudes pendientes"
         if pendientes:
             etiqueta += f" ({pendientes})"
         filas.append([InlineKeyboardButton(text=etiqueta, callback_data="prestador:pendientes")])
+        etiqueta_publicaciones = "🛡️ Publicaciones pendientes"
+        if publicaciones_pendientes:
+            etiqueta_publicaciones += f" ({publicaciones_pendientes})"
+        filas.append(
+            [
+                InlineKeyboardButton(
+                    text=etiqueta_publicaciones,
+                    callback_data="publicaciones:pendientes",
+                )
+            ]
+        )
     return InlineKeyboardMarkup(inline_keyboard=filas)
 
 
@@ -127,8 +147,11 @@ def texto_ayuda(usuario: Usuario) -> str:
     ]
     if puede_solicitar_cuenta(usuario):
         lineas.append("/prestador — solicitar cuenta de prestador")
+    if usuario.rol in ("prestador", "administrador"):
+        lineas.append("/publicaciones — gestionar tus publicaciones")
     if usuario.rol == "administrador":
         lineas.append("/pendientes — revisar solicitudes de prestador")
+        lineas.append("/pendientes-publicaciones — moderar publicaciones")
     lineas.extend(
         [
             "/cancelar — cancelar una solicitud en curso",
@@ -167,8 +190,13 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
                 if actor.rol == "administrador"
                 else 0
             )
+            publicaciones_pendientes = (
+                await servicio_publicaciones.contar_pendientes(sesion, actor)
+                if actor.rol == "administrador"
+                else 0
+            )
             texto = texto_bienvenida(actor)
-            teclado = teclado_principal(actor, pendientes)
+            teclado = teclado_principal(actor, pendientes, publicaciones_pendientes)
         await mensaje.answer(texto, reply_markup=teclado)
 
     async def _mostrar_cuenta(mensaje: Message, telegram: User) -> None:
