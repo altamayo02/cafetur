@@ -11,7 +11,7 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 2 · Identidad y prestadores | Validado por el estudiante el 2026-12-05. |
 | 3 · Publicaciones propias y validación | Validado por el estudiante el 2026-12-05. |
 | 4 · Solicitudes, radicado y avisos | Validado por el estudiante el 2026-12-05. |
-| 5 · Galería, mapa y formulario largo | Implementado el 2026-12-05; pendiente de validación. |
+| 5 · Galería, mapa y formulario largo | Validado por el estudiante el 2026-12-05. |
 
 El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación.
 
