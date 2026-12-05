@@ -247,10 +247,10 @@ def crear_router_prestadores(
             await _iniciar_solicitud(mensaje, mensaje.from_user)
 
     @router.message(Command("cancelar"))
-    async def cancelar(mensaje: Message, estado: FSMContext) -> None:
+    async def cancelar(mensaje: Message, state: FSMContext) -> None:
         """Cancela un paso conversacional en curso."""
-        datos = await estado.get_data()
-        await estado.clear()
+        datos = await state.get_data()
+        await state.clear()
         if not datos:
             await mensaje.answer("No hay ninguna solicitud en curso.")
             return
@@ -286,7 +286,7 @@ def crear_router_prestadores(
             await _iniciar_solicitud(mensaje, callback.from_user)
 
     @router.callback_query(F.data.startswith("prestador:municipio:"))
-    async def callback_municipio(callback: CallbackQuery, estado: FSMContext) -> None:
+    async def callback_municipio(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "prestador:municipio:")
@@ -300,8 +300,8 @@ def crear_router_prestadores(
                 return
             nombre = municipio.nombre
 
-        await estado.set_state(EstadosPrestador.nombre_negocio)
-        await estado.set_data({"municipio_id": identificador})
+        await state.set_state(EstadosPrestador.nombre_negocio)
+        await state.set_data({"municipio_id": identificador})
         await mensaje.answer(texto_pedir_nombre(nombre))
 
     @router.callback_query(F.data == "prestador:pendientes")
@@ -393,7 +393,7 @@ def crear_router_prestadores(
         await enviar_aviso(callback.bot, destinatario, aviso)
 
     @router.callback_query(F.data.startswith("admin:rechazar:"))
-    async def callback_rechazar(callback: CallbackQuery, estado: FSMContext) -> None:
+    async def callback_rechazar(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.answer()
         mensaje = _destino(callback)
         identificador = _entero(callback.data, "admin:rechazar:")
@@ -417,21 +417,21 @@ def crear_router_prestadores(
             await sesion.commit()
             nombre = _texto(prestador.nombre_negocio)
 
-        await estado.set_state(EstadosPrestador.motivo_rechazo)
-        await estado.set_data({"prestador_id": identificador})
+        await state.set_state(EstadosPrestador.motivo_rechazo)
+        await state.set_data({"prestador_id": identificador})
         await mensaje.answer(
             f"Escribe el motivo del rechazo de <b>{nombre}</b>.\n"
             "Se enviará al solicitante. Usa /cancelar para desistir."
         )
 
     @router.message(EstadosPrestador.nombre_negocio)
-    async def recibir_nombre(mensaje: Message, estado: FSMContext) -> None:
+    async def recibir_nombre(mensaje: Message, state: FSMContext) -> None:
         if mensaje.from_user is None:
             return
-        datos = await estado.get_data()
+        datos = await state.get_data()
         municipio_id = datos.get("municipio_id")
         if not isinstance(municipio_id, int):
-            await estado.clear()
+            await state.clear()
             await mensaje.answer("La solicitud se interrumpió. Vuelve a empezar con /prestador.")
             return
 
@@ -452,18 +452,18 @@ def crear_router_prestadores(
                 return
             await sesion.commit()
 
-        await estado.clear()
+        await state.clear()
         await mensaje.answer(texto_solicitud_registrada(prestador))
         await _avisar_admin(mensaje.bot, prestador)
 
     @router.message(EstadosPrestador.motivo_rechazo)
-    async def recibir_motivo(mensaje: Message, estado: FSMContext) -> None:
+    async def recibir_motivo(mensaje: Message, state: FSMContext) -> None:
         if mensaje.from_user is None:
             return
-        datos = await estado.get_data()
+        datos = await state.get_data()
         prestador_id = datos.get("prestador_id")
         if not isinstance(prestador_id, int):
-            await estado.clear()
+            await state.clear()
             await mensaje.answer("La revisión se interrumpió. Abre /pendientes de nuevo.")
             return
 
@@ -487,7 +487,7 @@ def crear_router_prestadores(
             destinatario = prestador.usuario.identificador_telegram
             aviso = texto_rechazada(prestador)
 
-        await estado.clear()
+        await state.clear()
         await mensaje.answer(f"Rechazo registrado para <b>{nombre}</b>. Se avisó al solicitante.")
         await enviar_aviso(mensaje.bot, destinatario, aviso)
 
