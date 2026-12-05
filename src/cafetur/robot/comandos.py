@@ -55,6 +55,7 @@ COMANDOS_ADMINISTRADOR = (
     BotCommand(command="moderar", description="Moderar publicaciones en revisión"),
     BotCommand(command="autoaceptadas", description="Moderar solicitudes autoaceptadas"),
     BotCommand(command="solicitudes", description="Consultar todas las solicitudes"),
+    BotCommand(command="reportes", description="Reporte operativo"),
     BotCommand(command="misolicitudes", description="Solicitudes que enviaste"),
     BotCommand(command="cuenta", description="Tu cuenta y tu rol"),
     BotCommand(command="cancelar", description="Cancelar una conversación en curso"),

@@ -17,6 +17,7 @@ from .compuertas import CompuertaRol
 from .manejadores import crear_router_principal
 from .prestadores import crear_router_prestadores
 from .publicaciones import crear_router_publicaciones
+from .reportes import crear_router_reportes
 from .solicitudes import crear_router_solicitudes
 
 registro = logging.getLogger(__name__)
@@ -36,6 +37,7 @@ def crear_robot(
     despachador.include_router(crear_router_prestadores(config, fabrica_sesiones))
     despachador.include_router(crear_router_publicaciones(config, fabrica_sesiones))
     despachador.include_router(crear_router_solicitudes(config, fabrica_sesiones))
+    despachador.include_router(crear_router_reportes(config, fabrica_sesiones))
     despachador.include_router(crear_router_catalogo(config, fabrica_sesiones))
 
     compuerta = CompuertaRol(config)

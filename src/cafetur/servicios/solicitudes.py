@@ -85,6 +85,7 @@ LARGO_MAXIMO_OBSERVACION = 1000
 LARGO_MINIMO_MOTIVO = 5
 LARGO_MAXIMO_MOTIVO = 300
 MAXIMO_INTENTOS_RADICADO = 5
+MAXIMO_SOLICITUDES_ABIERTAS = 10
 
 
 class ErrorSolicitud(Exception):
@@ -464,6 +465,18 @@ async def crear_solicitud(
         raise ErrorConflictoSolicitud(
             f"Ya tienes una solicitud abierta para esta publicación "
             f"(radicado {reciente.radicado}). Espera la respuesta antes de reenviar."
+        )
+    abiertas = await sesion.scalar(
+        select(func.count())
+        .select_from(Solicitud)
+        .where(
+            Solicitud.usuario_id == actor.identificador,
+            Solicitud.estado.in_(ESTADOS_ABIERTOS),
+        )
+    )
+    if (abiertas or 0) >= MAXIMO_SOLICITUDES_ABIERTAS:
+        raise ErrorConflictoSolicitud(
+            "Tienes demasiadas solicitudes abiertas. Espera una respuesta antes de crear otra."
         )
 
     def construir(radicado: str) -> Solicitud:

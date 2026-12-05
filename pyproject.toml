@@ -31,6 +31,7 @@ desarrollo = ["ruff>=0.6.0"]
 cafetur-robot = "cafetur.robot.principal:ejecutar_sondeo"
 cafetur-webhook = "cafetur.robot.principal:configurar_webhook"
 cafetur-trabajador = "cafetur.trabajador:ejecutar_trabajador"
+cafetur-respaldo = "cafetur.respaldos:ejecutar"
 cafetur-sembrar = "cafetur.semilla:ejecutar"
 
 [tool.setuptools.packages.find]

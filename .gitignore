@@ -228,3 +228,6 @@ __marimo__/
 
 # Medios cargados en desarrollo
 /medios/
+
+# Respaldos locales de base de datos y medios
+/respaldos/

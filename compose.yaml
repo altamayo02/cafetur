@@ -23,6 +23,9 @@ services:
       CAFETUR_BASE_DATOS: postgresql+asyncpg://cafetur:cafetur@base_datos:5432/cafetur
     ports:
       - "8000:8000"
+    volumes:
+      - medios:/app/medios
+      - respaldos:/app/respaldos
     depends_on:
       base_datos:
         condition: service_healthy
@@ -41,3 +44,5 @@ services:
 
 volumes:
   datos_bd:
+  medios:
+  respaldos:

@@ -8,5 +8,7 @@ prueba.db
 pruebas
 docs
 .env
+medios
+respaldos
 .ruff_cache
 .pytest_cache

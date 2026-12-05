@@ -105,6 +105,7 @@ def teclado_principal(
         filas.append(
             [InlineKeyboardButton(text="📋 Todas las solicitudes", callback_data="sol:todas")]
         )
+        filas.append([InlineKeyboardButton(text="📊 Reportes", callback_data="reporte:30")])
     filas.append([InlineKeyboardButton(text="👤 Mi cuenta", callback_data="cuenta")])
     if cambiar_rol:
         filas.append([InlineKeyboardButton(text="🔁 Cambiar rol", callback_data="rol:menu")])
@@ -196,6 +197,7 @@ def texto_ayuda(usuario: Usuario, rol: str, cambiar_rol: bool = False) -> str:
                 "/moderar — moderar publicaciones en revisión",
                 "/autoaceptadas — moderar solicitudes autoaceptadas",
                 "/solicitudes — consultar todas las solicitudes",
+                "/reportes — reporte operativo",
                 "/misolicitudes — solicitudes que enviaste",
                 "/cuenta — tu cuenta y tu rol",
             ]

@@ -24,6 +24,7 @@ Cada decisión incluye: identificador, título, estado, contexto, decisión, alt
 | DA-10 | Mapas de OpenStreetMap en el cliente | Ratificada |
 | DA-11 | Administración solo por Telegram | Ratificada |
 | DA-12 | Notificaciones solo por Telegram en el primer incremento | Ratificada |
+| DA-13 | Respaldo local con `pg_dump` y copia de medios | Ratificada |
 
 ## 4. Detalle
 
@@ -122,6 +123,14 @@ Cada decisión incluye: identificador, título, estado, contexto, decisión, alt
 - **Decisión:** los avisos se envían únicamente por Telegram; el correo queda como asunto abierto.
 - **Alternativas:** correo desde el inicio.
 - **Consecuencias:** menor costo; los usuarios sin Telegram no reciben avisos.
+
+### DA-13 · Respaldo local con `pg_dump` y copia de medios
+
+- **Estado:** Ratificada.
+- **Contexto:** el proyecto de curso usa PostgreSQL en producción y SQLite en desarrollo; el respaldo debe cubrir la base y las imágenes.
+- **Decisión:** el comando `cafetur-respaldo` crea una carpeta por ejecución con la base (`pg_dump` en PostgreSQL, copia del archivo en SQLite), una copia de `medios/` y un manifiesto `respaldo.json`. La restauración es manual y documentada.
+- **Alternativas:** respaldo administrado del proveedor; volcado lógico sin medios.
+- **Consecuencias:** respaldo reproducible y portable; requiere programar el comando en producción y coordinar la restauración con los procesos detenidos.
 
 ## 5. Enlaces
 

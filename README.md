@@ -12,8 +12,9 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 3 · Publicaciones propias y validación | Validado por el estudiante el 2026-12-05. |
 | 4 · Solicitudes, radicado y avisos | Validado por el estudiante el 2026-12-05. |
 | 5 · Galería, mapa y formulario largo | Validado por el estudiante el 2026-12-05. |
+| 6 · Reportes, seguridad y respaldos | Implementado el 2026-12-05; pendiente de validación. |
 
-El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación.
+El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración.
 
 ## Requisitos
 
@@ -84,6 +85,7 @@ También existe el comando `cafetur-sembrar` si el entorno virtual se instaló d
 | `POST` | `/api/v1/solicitudes/{identificador}/responder` | Acepta o rechaza con motivo una reserva en revisión. |
 | `POST` | `/api/v1/solicitudes/{identificador}/responder-informacion` | Responde con un texto una solicitud de información. |
 | `POST` | `/api/v1/solicitudes/{identificador}/moderar` | Confirma o anula una autoaceptación; solo el administrador. |
+| `GET` | `/api/v1/reportes` | Reporte operativo por rango de fechas; solo el administrador. |
 | `GET` | `/mini/` | Portada de las mini aplicaciones. |
 | `GET` | `/mini/galeria.html` | Galería navegable de una publicación (`?id=`). |
 | `GET` | `/mini/mapa.html` | Mapa interactivo con OpenStreetMap (`?id=`). |
@@ -132,6 +134,7 @@ Comandos y acciones:
 | `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
 | `/moderar` | Moderar publicaciones en revisión; solo para el administrador. |
 | `/autoaceptadas` | Confirmar o anular solicitudes autoaceptadas; solo para el administrador. |
+| `/reportes` | Reporte operativo de 7, 30 o 90 días; solo para el administrador. |
 | `/cancelar` | Cancelar una solicitud o un rechazo en curso. |
 | `/ayuda` | Lista de comandos según el rol. |
 | `/salud` | Confirma que el robot está operativo. |
@@ -215,6 +218,30 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\cafetur-webhook
 ```
 
+## Reportes operativos
+
+El administrador consulta `/reportes` en el robot o `GET /api/v1/reportes` en la API. El reporte devuelve publicaciones pendientes y publicadas, prestadores activos, solicitudes recibidas en el rango y el desglose por estado. En el robot se ofrecen periodos de 7, 30 y 90 días; en la API se aceptan `desde` y `hasta` (por defecto, los últimos 30 días, con un máximo de 366).
+
+## Respaldos
+
+```powershell
+.venv\Scripts\cafetur-respaldo
+```
+
+El comando crea `respaldos/respaldo-AAAAmmdd-HHMMSS/` con la base de datos (`cafetur.db` en SQLite o `cafetur.dump` con `pg_dump` en PostgreSQL), una copia de `medios/` y un `respaldo.json` con el manifiesto. El directorio se configura con `CAFETUR_DIRECTORIO_RESPALDOS` y está ignorado por git. Para PostgreSQL, el contenedor incluye `postgresql-client`.
+
+Para restaurar: detén servidor y robot, reemplaza la base por el archivo del respaldo, copia `medios/` al directorio configurado, aplica `alembic upgrade head` y vuelve a iniciar los procesos.
+
+## Seguridad
+
+- Las rutas sensibles exigen `X-Telegram-Init-Data` firmado; sin firma responden `401`.
+- La autorización se evalúa en el servidor con la matriz de `permisos.py`.
+- En producción se ocultan `/docs`, `/redoc` y `/openapi.json`.
+- Todas las respuestas incluyen CSP, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy`; en producción se agrega HSTS. Las Mini Apps solo permiten incrustarse desde Telegram.
+- `/api/v1/dev/init-data` solo existe en desarrollo y se desactiva con `CAFETUR_PERMITIR_INIT_DATA_DEV=false`.
+- Cada usuario puede tener como máximo 10 solicitudes abiertas para evitar abuso.
+- Los secretos viven en `.env`, fuera del repositorio.
+
 ## Pruebas y calidad
 
 ```powershell
@@ -223,7 +250,7 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 111 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y validación de sus URLs.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 118 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, cabeceras de seguridad y límites de solicitudes abiertas.
 
 ## Contenedores
 
@@ -243,17 +270,19 @@ src/cafetur/
 ├── base_datos.py
 ├── modelos/          Entidades, herencia por tipo de publicación y solicitudes
 ├── esquemas/         Contratos de entrada y respuesta
-├── servicios/        Catálogo, identidad, publicaciones, solicitudes, avisos y sesión
-├── rutas/            Salud, catálogo, identidad, publicaciones, solicitudes y webhook
-├── robot/            Comandos, catálogo, prestadores, publicaciones, solicitudes, roles y mini apps
+├── servicios/        Catálogo, identidad, publicaciones, solicitudes, avisos, reportes y sesión
+├── rutas/            Salud, catálogo, identidad, publicaciones, solicitudes, reportes y webhook
+├── robot/            Comandos, catálogo, prestadores, publicaciones, solicitudes, reportes y mini apps
 ├── utilidades/       Normalización de texto
 ├── permisos.py       Matriz de capacidades por rol
 ├── semilla.py        Datos de demostración
+├── respaldos.py      Respaldo de base de datos y medios
 ├── trabajador.py     Vencimientos y entrega de la bandeja de salida
 └── servidor.py
 migraciones/          Migraciones de Alembic
 miniapp/              Galería, mapa y formulario largo (HTML, CSS y JavaScript)
 medios/               Imágenes cargadas en desarrollo (ignorada por git)
+respaldos/            Respaldos locales (ignorados por git)
 pruebas/              Pruebas automatizadas
 docs/                 Especificaciones, decisiones y plan
 ```
@@ -273,4 +302,5 @@ docs/                 Especificaciones, decisiones y plan
 - [Modelo de datos](docs/MODELO_DE_DATOS.md)
 - [Decisiones de arquitectura](docs/DECISIONES_ARQUITECTURA.md)
 - [Plan de desarrollo](docs/PLAN_DESARROLLO.md)
+- [Guion de demostración](docs/GUION_DEMOSTRACION.md)
 - [Evidencias de agentes](docs/AGENTES.md)

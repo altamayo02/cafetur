@@ -27,6 +27,7 @@ class Configuracion(BaseSettings):
     identificador_administrador: int = 0
     directorio_medios: str = "./medios"
     directorio_miniapp: str = "./miniapp"
+    directorio_respaldos: str = "./respaldos"
     zona_horaria: str = "America/Bogota"
     rol_visible: Literal["", "visitante", "prestador", "administrador"] = ""
     permitir_init_data_dev: bool = True

@@ -309,6 +309,24 @@ def test_crear_solicitud_informacion_con_radicado(
     asyncio.run(caso())
 
 
+def test_limite_de_solicitudes_abiertas(
+    fabrica: async_sessionmaker[AsyncSession],
+    escenario: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def caso() -> None:
+        async with fabrica() as sesion:
+            _, _, _, visitante, _ = await _actores(sesion)
+            monkeypatch.setattr(solicitudes, "MAXIMO_SOLICITUDES_ABIERTAS", 1)
+            await solicitudes.crear_solicitud(sesion, visitante, _entrada(escenario["pub_normal"]))
+            with pytest.raises(solicitudes.ErrorConflictoSolicitud):
+                await solicitudes.crear_solicitud(
+                    sesion, visitante, _entrada(escenario["pub_otro"])
+                )
+
+    asyncio.run(caso())
+
+
 def test_publicacion_sin_prestador_no_admite_solicitudes(
     fabrica: async_sessionmaker[AsyncSession],
     escenario: dict[str, int],

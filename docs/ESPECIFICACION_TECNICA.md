@@ -118,6 +118,10 @@ flowchart LR
 - El administrador se designa con `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`; nadie más puede aprobar prestadores.
 - Los secretos se guardan fuera del repositorio.
 - Se registran intentos denegados para auditoría.
+- Las respuestas agregan `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` y una política de contenido que solo permite los orígenes necesarios (Telegram y Leaflet). En producción se agrega HSTS.
+- La API y el panel de documentación no se publican en producción: `/docs`, `/redoc` y `/openapi.json` responden `404`. Las Mini Apps solo aceptan ser incrustadas por Telegram.
+- `/api/v1/dev/init-data` firma una sesión de administrador solo en desarrollo y se desactiva con `CAFETUR_PERMITIR_INIT_DATA_DEV=false`.
+- Cada usuario puede mantener como máximo 10 solicitudes abiertas; el servicio rechaza nuevas creaciones por encima de ese límite.
 
 ## 8. Mini aplicaciones
 
@@ -214,7 +218,26 @@ stateDiagram-v2
 - **Solicitudes y prestador:** solo las publicaciones con `prestador_id` admiten solicitudes. El robot oculta los botones y el servicio rechaza la creación como defensa de la API.
 - **Autosolicitudes (desarrollo):** en `entorno=desarrollo` el prestador puede solicitar su propia publicación para probar el ciclo completo; la confirmación incluye una advertencia `[DEV]`. En producción se bloquea.
 
-## 12. Despliegue
+## 12. Reportes operativos y respaldos
+
+```mermaid
+flowchart LR
+    A[Administrador] --> B[GET /api/v1/reportes]
+    A --> C[/reportes]
+    B --> D[Servicio de reportes]
+    C --> D
+    D --> E[(Base de datos)]
+    D --> F[Conteos por rango y estado]
+```
+
+- **Contrato:** `ReporteOperativo` devuelve publicaciones pendientes y publicadas, prestadores activos, solicitudes recibidas y el desglose por estado.
+- **Rango:** por defecto los últimos 30 días; máximo 366. La fecha inicial no puede superar la final. Los conteos de publicaciones y prestadores son actuales; las solicitudes se filtran por fecha de creación.
+- **Permiso:** exige la capacidad `consultar_reportes`, exclusiva del administrador, tanto en la API como en el robot.
+- **Robot:** `/reportes` muestra el resumen y permite cambiar entre 7, 30 y 90 días con botones.
+- **Respaldos:** `cafetur-respaldo` crea una carpeta con la base de datos, los medios y un manifiesto `respaldo.json`. En SQLite copia el archivo; en PostgreSQL usa `pg_dump --format=custom`. El directorio se configura con `CAFETUR_DIRECTORIO_RESPALDOS`.
+- **Restauración:** se detienen los procesos, se reemplaza la base, se copian los medios, se aplica `alembic upgrade head` y se reinicia. La copia es consistente porque se toma con los procesos detenidos o con `pg_dump`.
+
+## 13. Despliegue
 
 ```mermaid
 flowchart LR
@@ -234,9 +257,9 @@ flowchart LR
 - **Desarrollo:** contenedores locales con Compose; el trabajador se ejecuta con `cafetur-trabajador` o el servicio correspondiente en Compose.
 - **Producción:** un servidor de aplicación, un proceso de robot, un proceso de trabajador y una base de datos administrada.
 - **Migraciones:** se aplican antes de iniciar la nueva versión.
-- **Copias de seguridad:** diarias de la base de datos y del almacén de archivos.
+- **Copias de seguridad:** diarias de la base de datos y del almacén de archivos con `cafetur-respaldo`; en producción se programan con el planificador del sistema o un cron externo.
 
-## 13. Requisitos no funcionales
+## 14. Requisitos no funcionales
 
 | Categoría | Requisito |
 |---|---|
@@ -248,6 +271,6 @@ flowchart LR
 | Observabilidad | Registro de errores y de transiciones de estado. |
 | Mantenibilidad | Módulos por dominio, migraciones versionadas y pruebas. |
 
-## 14. Plan y asuntos abiertos
+## 15. Plan y asuntos abiertos
 
 El plan de incrementos y el registro de asuntos abiertos están en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md). Las decisiones de arquitectura ratificadas están en [`DECISIONES_ARQUITECTURA.md`](DECISIONES_ARQUITECTURA.md).

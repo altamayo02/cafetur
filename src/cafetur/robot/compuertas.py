@@ -36,7 +36,7 @@ COMANDOS_COMUNES = frozenset(
 COMANDOS_POR_ROL: dict[str, frozenset[str]] = {
     "visitante": frozenset({"prestador"}),
     "prestador": frozenset({"publicaciones", "bandeja", "formulario"}),
-    "administrador": frozenset({"pendientes", "moderar", "autoaceptadas"}),
+    "administrador": frozenset({"pendientes", "moderar", "autoaceptadas", "reportes"}),
 }
 
 CALLBACKS_COMUNES = (
@@ -76,6 +76,7 @@ CALLBACKS_POR_ROL: dict[str, tuple[str, ...]] = {
         "sol:aprobar:",
         "sol:anular:",
         "pub:archivar",
+        "reporte:",
     ),
 }
 

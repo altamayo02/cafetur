@@ -132,7 +132,7 @@ Registro único de asuntos pendientes de decisión.
 | 3 | ¿Se permite más de una imagen principal por publicación? | Funcional | Especificación funcional | Abierto | — | — |
 | 4 | ¿Se añaden notificaciones por correo en algún momento? | Técnica | Especificación técnica | Abierto | — | — |
 | 5 | ¿Qué proveedor de almacenamiento de imágenes se adopta? | Técnica | Especificación técnica | Abierto | — | — |
-| 6 | ¿Cuál es la estrategia de respaldo y restauración? | Técnica | Especificación técnica | Abierto | — | — |
+| 6 | ¿Cuál es la estrategia de respaldo y restauración? | Técnica | Especificación técnica | Resuelto | Agente de codificación | DA-13: `cafetur-respaldo` con `pg_dump`/copia SQLite, medios y manifiesto; restauración documentada (2026-12-05). |
 
 ### Estados
 

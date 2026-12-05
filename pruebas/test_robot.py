@@ -93,7 +93,7 @@ def test_comandos_por_rol() -> None:
     assert "pendientes" not in prestador
     assert "publicaciones" not in administrador
     assert "formulario" not in administrador
-    assert {"pendientes", "moderar", "autoaceptadas", "solicitudes"} <= administrador
+    assert {"pendientes", "moderar", "autoaceptadas", "solicitudes", "reportes"} <= administrador
     assert "rol" not in administrador
 
 

@@ -423,6 +423,34 @@ async def test_compuerta_bloquea_comandos_y_botones_de_otro_rol(tmp_path: Path) 
         await motor.dispose()
 
 
+async def test_admin_consulta_reporte_operativo(tmp_path: Path) -> None:
+    (
+        motor,
+        _,
+        robot,
+        despachador,
+        sesion_falsa,
+        _,
+        _,
+    ) = await _preparar(tmp_path)
+    administrador = _usuario(ADMINISTRADOR, "Administrador")
+    roles.limpiar_roles_visibles()
+
+    try:
+        await despachador.feed_update(robot, _mensaje(1, administrador, "/reportes"))
+        assert any(
+            "Reporte operativo" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+        assert any(
+            "Publicaciones publicadas" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+    finally:
+        roles.limpiar_roles_visibles()
+        await robot.session.close()
+        await motor.dispose()
+
+
 async def test_admin_cambia_rol_visible(tmp_path: Path) -> None:
     (
         motor,
