@@ -1,0 +1,119 @@
+import {
+  cerrar,
+  iniciarTelegram,
+  mostrarError,
+  parametro,
+  pedirJson,
+  tg,
+} from "./comun.js";
+
+iniciarTelegram();
+
+const titulo = document.querySelector("#titulo");
+const subtitulo = document.querySelector("#subtitulo");
+const error = document.querySelector("#error");
+const cargando = document.querySelector("#cargando");
+const contenido = document.querySelector("#contenido");
+const mapaElemento = document.querySelector("#mapa");
+const direccion = document.querySelector("#direccion");
+const externo = document.querySelector("#externo");
+const cerrarBoton = document.querySelector("#cerrar");
+const cerrarAbajo = document.querySelector("#cerrar-abajo");
+
+cerrarBoton.addEventListener("click", cerrar);
+cerrarAbajo.addEventListener("click", cerrar);
+try {
+  tg?.BackButton?.show();
+  tg?.BackButton?.onClick(cerrar);
+} catch {
+  // Sin botón nativo de regreso.
+}
+
+const identificador = Number(parametro("id"));
+if (!Number.isInteger(identificador) || identificador <= 0) {
+  mostrarError(error, "Falta el identificador de la publicación.");
+  cargando.classList.add("oculto");
+} else {
+  cargar(identificador);
+}
+
+async function cargar(publicacionId) {
+  try {
+    const publicacion = await pedirJson(`/api/v1/publicaciones/${publicacionId}`);
+    titulo.textContent = publicacion.nombre;
+    subtitulo.textContent = publicacion.municipio || "";
+    direccion.textContent = publicacion.direccion || "";
+    cargando.classList.add("oculto");
+
+    const latitud = Number(publicacion.latitud);
+    const longitud = Number(publicacion.longitud);
+    const tieneUbicacion =
+      Number.isFinite(latitud) &&
+      Number.isFinite(longitud) &&
+      !(latitud === 0 && longitud === 0);
+
+    if (!tieneUbicacion) {
+      mostrarError(
+        error,
+        "Esta publicación no tiene coordenadas. Puedes buscar su ubicación en OpenStreetMap."
+      );
+      externo.href = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
+        [publicacion.nombre, publicacion.municipio, publicacion.direccion]
+          .filter(Boolean)
+          .join(", ")
+      )}`;
+      contenido.classList.remove("oculto");
+      mapaElemento.classList.add("oculto");
+      return;
+    }
+
+    externo.href = `https://www.openstreetmap.org/?mlat=${latitud}&mlon=${longitud}#map=16/${latitud}/${longitud}`;
+    contenido.classList.remove("oculto");
+
+    if (typeof L === "undefined") {
+      mostrarError(
+        error,
+        "No se pudo cargar el mapa interactivo. Usa el enlace a OpenStreetMap."
+      );
+      mapaElemento.classList.add("oculto");
+      return;
+    }
+
+    const mapa = L.map(mapaElemento, {
+      center: [latitud, longitud],
+      zoom: 16,
+      zoomControl: true,
+      scrollWheelZoom: true,
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>, licencia ODbL',
+    }).addTo(mapa);
+
+    L.marker([latitud, longitud])
+      .addTo(mapa)
+      .bindPopup(
+        `<strong>${escapar(publicacion.nombre)}</strong><br>${escapar(
+          publicacion.direccion || publicacion.municipio || ""
+        )}`
+      )
+      .openPopup();
+
+    setTimeout(() => mapa.invalidateSize(), 80);
+    window.addEventListener("resize", () => mapa.invalidateSize());
+  } catch (fallo) {
+    cargando.classList.add("oculto");
+    mostrarError(error, fallo.message);
+  }
+}
+
+function escapar(valor) {
+  return String(valor ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cafetur · Mapa</title>
+    <link rel="stylesheet" href="estilos.css" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  </head>
+  <body>
+    <main class="contenedor">
+      <header class="cabecera">
+        <div>
+          <h1 id="titulo">Mapa</h1>
+          <p id="subtitulo" class="ayuda"></p>
+        </div>
+        <button id="cerrar" class="boton boton-secundario boton-icono" type="button" aria-label="Cerrar">
+          ✕
+        </button>
+      </header>
+
+      <div id="error" class="error oculto" role="alert"></div>
+      <div id="cargando" class="cargando">Cargando ubicación…</div>
+      <div id="contenido" class="oculto">
+        <div id="mapa" class="mapa" role="application" aria-label="Mapa de la publicación"></div>
+        <p id="direccion" class="ayuda"></p>
+        <div class="fila">
+          <a id="externo" class="boton" target="_blank" rel="noopener">Abrir en OpenStreetMap</a>
+          <button id="cerrar-abajo" class="boton boton-secundario" type="button">Cerrar</button>
+        </div>
+      </div>
+
+      <p class="pie">
+        © colaboradores de
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>,
+        licencia ODbL.
+      </p>
+    </main>
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""
+    ></script>
+    <script type="module" src="mapa.js"></script>
+  </body>
+</html>

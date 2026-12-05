@@ -89,8 +89,10 @@ def test_comandos_por_rol() -> None:
     assert "publicaciones" not in visitante
     assert "publicaciones" in prestador
     assert "bandeja" in prestador
+    assert "formulario" in prestador
     assert "pendientes" not in prestador
     assert "publicaciones" not in administrador
+    assert "formulario" not in administrador
     assert {"pendientes", "moderar", "autoaceptadas", "solicitudes"} <= administrador
     assert "rol" not in administrador
 

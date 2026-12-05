@@ -122,16 +122,26 @@ flowchart LR
 ## 8. Mini aplicaciones
 
 ```mermaid
-flowchart LR
-    MINI[Mini aplicación] --> API[Interfaz de programación]
-    API --> SES[Servicio de sesión]
-    API --> DOM[Lógica de negocio]
-    MINI --> MAP[OpenStreetMap]
+sequenceDiagram
+    participant T as Telegram
+    participant M as Mini aplicación
+    participant S as Servidor
+    T->>M: abre con initData firmado
+    M->>S: GET /api/v1/publicaciones/{id}
+    S-->>M: datos, imágenes y coordenadas
+    M->>S: POST /api/v1/publicaciones
+    S->>S: valida initData, permisos y campos
+    S-->>M: borrador creado
 ```
 
-- Se usan cuando la experiencia lo requiere: galería, mapa y formularios largos.
-- No replican reglas de negocio; toda validación ocurre en el servidor.
-- Se comunican mediante la misma interfaz de programación del robot.
+- Se sirven como archivos estáticos en `/mini` desde `CAFETUR_DIRECTORIO_MINIAPP`.
+- **Galería:** consume la API pública, navega imágenes con miniaturas, teclado y gestos.
+- **Mapa:** Leaflet con mosaicos de OpenStreetMap, marcador y atribución visible; si faltan coordenadas o el mapa no carga, ofrece el enlace externo.
+- **Formulario largo:** pasos para tipo, municipio, categoría, datos, contactos e imágenes posteriores; valida en el servidor con la misma API de publicaciones. El navegador solo ofrece validaciones básicas.
+- **Identidad:** la mini aplicación envía `Telegram.WebApp.initData` en `X-Telegram-Init-Data`; el servidor aplica la misma validación HMAC y la misma matriz de permisos.
+- **Desarrollo:** `/api/v1/dev/init-data` firma una sesión del administrador solo en `entorno=desarrollo`, para probar desde el navegador. En producción la ruta responde 404.
+- **HTTPS:** Telegram exige HTTPS para `web_app`; con una URL HTTP el robot usa un botón de enlace normal. En desarrollo se recomienda un túnel.
+- No replican reglas de negocio; toda validación y persistencia ocurre en el servidor.
 
 ## 9. Mapas
 

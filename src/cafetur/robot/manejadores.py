@@ -183,6 +183,7 @@ def texto_ayuda(usuario: Usuario, rol: str, cambiar_rol: bool = False) -> str:
         lineas.extend(
             [
                 "/publicaciones — gestionar tus publicaciones",
+                "/formulario — formulario completo de publicación",
                 "/solicitudes — bandeja de solicitudes recibidas",
                 "/misolicitudes — solicitudes que enviaste",
                 "/cuenta — tu cuenta y tu rol",

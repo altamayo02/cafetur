@@ -28,6 +28,7 @@ from ..permisos import PermisoDenegado
 from ..servicios import identidad, medios, publicaciones
 from . import roles
 from .avisos import enviar_aviso
+from .miniapp import boton_mini
 
 registro = logging.getLogger(__name__)
 
@@ -447,6 +448,17 @@ def crear_router_publicaciones(
             es_admin = actor.rol == "administrador"
             texto = texto_lista(propias, es_admin)
             teclado = teclado_lista(propias, es_admin)
+            if config.url_publica:
+                teclado.inline_keyboard.insert(
+                    0,
+                    [
+                        boton_mini(
+                            "🧾 Formulario completo",
+                            config.url_publica,
+                            "formulario.html",
+                        )
+                    ],
+                )
         await mensaje.answer(texto, reply_markup=teclado)
 
     async def _mostrar_detalle(mensaje: Message, telegram: User, identificador: int) -> None:
@@ -515,6 +527,36 @@ def crear_router_publicaciones(
         """Lista las publicaciones propias o todas, si es administrador."""
         if mensaje.from_user is not None:
             await _mostrar_lista(mensaje, mensaje.from_user)
+
+    @router.message(Command("formulario"))
+    async def comando_formulario(mensaje: Message) -> None:
+        """Abre el formulario largo de publicación en la mini aplicación."""
+        if mensaje.from_user is None:
+            return
+        async with fabrica_sesiones() as sesion:
+            actor = await _actor(sesion, mensaje.from_user)
+            await sesion.commit()
+            if roles.rol_visible(config, actor) != "prestador":
+                await mensaje.answer("Cambia al rol prestador con /rol para usar el formulario.")
+                return
+            if not await _puede_gestionar(actor):
+                await mensaje.answer("Tu cuenta de prestador debe estar aprobada para publicar.")
+                return
+        await mensaje.answer(
+            "🧾 <b>Formulario completo</b>\n\n"
+            "Abre la mini aplicación para registrar la publicación por pasos.",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        boton_mini(
+                            "Abrir formulario",
+                            config.url_publica,
+                            "formulario.html",
+                        )
+                    ]
+                ]
+            ),
+        )
 
     @router.message(Command("moderar"))
     async def comando_moderar(mensaje: Message) -> None:

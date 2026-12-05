@@ -76,6 +76,25 @@ async def listar_municipios(sesion: AsyncSession) -> list[MunicipioResumen]:
     ]
 
 
+async def listar_municipios_activos(sesion: AsyncSession) -> list[MunicipioResumen]:
+    """Lista todos los municipios activos, tengan o no publicaciones.
+
+    Se usa en el formulario de publicación; la lista de destinos sigue
+    mostrando solo los municipios con publicaciones publicadas.
+    """
+    consulta = select(Municipio).where(Municipio.activo.is_(True)).order_by(Municipio.nombre)
+    municipios = (await sesion.scalars(consulta)).all()
+    return [
+        MunicipioResumen(
+            identificador=municipio.identificador,
+            nombre=municipio.nombre,
+            descripcion=municipio.descripcion,
+            total_publicaciones=0,
+        )
+        for municipio in municipios
+    ]
+
+
 async def obtener_municipio(sesion: AsyncSession, identificador: int) -> MunicipioDetalle | None:
     """Devuelve un municipio con sus publicaciones agrupadas por tipo."""
     municipio = await sesion.get(Municipio, identificador)

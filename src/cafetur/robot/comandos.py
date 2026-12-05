@@ -37,6 +37,7 @@ COMANDOS_PRESTADOR = (
     BotCommand(command="destinos", description="Explorar destinos por municipio"),
     BotCommand(command="agenda", description="Próximos eventos"),
     BotCommand(command="publicaciones", description="Gestionar tus publicaciones"),
+    BotCommand(command="formulario", description="Formulario completo de publicación"),
     BotCommand(command="bandeja", description="Atender solicitudes recibidas"),
     BotCommand(command="solicitudes", description="Bandeja de solicitudes recibidas"),
     BotCommand(command="misolicitudes", description="Solicitudes que enviaste"),

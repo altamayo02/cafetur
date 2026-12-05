@@ -56,6 +56,21 @@ def test_vista_publicacion_incluye_detalle_mapa_y_contacto():
     assert "municipio:3" in acciones
 
 
+def test_vista_publicacion_ofrece_galeria_y_mapa():
+    _, teclado = _vista_publicacion(
+        _publicacion(imagen_principal="https://cafetur.test/foto.jpg"),
+        "https://cafetur.test",
+    )
+
+    botones = [boton for fila in teclado.inline_keyboard for boton in fila]
+    galeria = next(boton for boton in botones if boton.text == "🖼️ Galería")
+    mapa = next(boton for boton in botones if boton.text == "🗺️ Ver mapa")
+    assert galeria.web_app is not None
+    assert galeria.web_app.url == "https://cafetur.test/mini/galeria.html?id=7"
+    assert mapa.web_app is not None
+    assert mapa.web_app.url == "https://cafetur.test/mini/mapa.html?id=7"
+
+
 def test_vista_publicacion_sin_prestador_no_ofrece_solicitudes():
     _, teclado = _vista_publicacion(_publicacion(prestador_id=None))
 

@@ -26,6 +26,7 @@ class Configuracion(BaseSettings):
     url_publica: str = "http://localhost:8000"
     identificador_administrador: int = 0
     directorio_medios: str = "./medios"
+    directorio_miniapp: str = "./miniapp"
     zona_horaria: str = "America/Bogota"
     rol_visible: Literal["", "visitante", "prestador", "administrador"] = ""
 

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ..configuracion import Configuracion
 from ..esquemas.catalogo import EventoResumen, MunicipioDetalle, PublicacionDetalle
 from ..servicios import catalogo, medios
+from .miniapp import boton_mini
 
 registro = logging.getLogger(__name__)
 
@@ -147,6 +148,7 @@ def _vista_municipio(detalle: MunicipioDetalle) -> tuple[str, InlineKeyboardMark
 
 def _vista_publicacion(
     publicacion: PublicacionDetalle,
+    url_publica: str | None = None,
 ) -> tuple[str, InlineKeyboardMarkup]:
     """Construye el texto y los botones de una ficha de detalle."""
     lineas = [
@@ -202,6 +204,27 @@ def _vista_publicacion(
             lineas.append(f"{etiqueta}: {_texto(contacto.valor, 200)}")
 
     botones: list[list[InlineKeyboardButton]] = []
+    if url_publica:
+        if publicacion.imagenes or publicacion.imagen_principal:
+            botones.append(
+                [
+                    boton_mini(
+                        "🖼️ Galería",
+                        url_publica,
+                        f"galeria.html?id={publicacion.identificador}",
+                    )
+                ]
+            )
+        if publicacion.latitud is not None and publicacion.longitud is not None:
+            botones.append(
+                [
+                    boton_mini(
+                        "🗺️ Ver mapa",
+                        url_publica,
+                        f"mapa.html?id={publicacion.identificador}",
+                    )
+                ]
+            )
     if publicacion.prestador_id is not None:
         botones.append(
             [
@@ -325,7 +348,7 @@ def crear_router_catalogo(
             await mensaje.answer("Esa publicación ya no está disponible.")
             return
 
-        texto, teclado = _vista_publicacion(detalle)
+        texto, teclado = _vista_publicacion(detalle, config.url_publica)
         imagen = detalle.imagen_principal
         foto: str | FSInputFile | None = None
         if imagen and imagen.startswith(("http://", "https://")):

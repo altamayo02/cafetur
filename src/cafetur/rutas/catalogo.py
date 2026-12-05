@@ -27,6 +27,12 @@ async def listar_municipios(sesion: Sesion):
     return await catalogo.listar_municipios(sesion)
 
 
+@router.get("/municipios/activos", response_model=list[MunicipioResumen])
+async def listar_municipios_activos(sesion: Sesion):
+    """Lista todos los municipios activos, incluidos los que no tienen publicaciones."""
+    return await catalogo.listar_municipios_activos(sesion)
+
+
 @router.get("/municipios/{identificador}", response_model=MunicipioDetalle)
 async def obtener_municipio(identificador: int, sesion: Sesion):
     """Devuelve un municipio con su catálogo."""

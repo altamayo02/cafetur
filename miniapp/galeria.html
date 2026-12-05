@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cafetur · Galería</title>
+    <link rel="stylesheet" href="estilos.css" />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  </head>
+  <body>
+    <main class="contenedor">
+      <header class="cabecera">
+        <div>
+          <h1 id="titulo">Galería</h1>
+          <p id="subtitulo" class="ayuda"></p>
+        </div>
+        <button id="cerrar" class="boton boton-secundario boton-icono" type="button" aria-label="Cerrar">
+          ✕
+        </button>
+      </header>
+
+      <div id="error" class="error oculto" role="alert"></div>
+      <div id="cargando" class="cargando">Cargando galería…</div>
+
+      <section id="contenido" class="galeria oculto">
+        <div class="galeria-principal">
+          <img id="imagen" alt="" />
+          <span id="contador" class="contador"></span>
+        </div>
+        <p id="alternativo" class="ayuda"></p>
+        <div id="miniaturas" class="miniaturas" aria-label="Miniaturas"></div>
+        <div class="fila">
+          <button id="anterior" class="boton boton-secundario" type="button">← Anterior</button>
+          <button id="siguiente" class="boton" type="button">Siguiente →</button>
+        </div>
+      </section>
+
+      <p class="pie">Desliza o usa las flechas del teclado.</p>
+    </main>
+    <script type="module" src="galeria.js"></script>
+  </body>
+</html>

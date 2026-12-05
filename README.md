@@ -11,8 +11,9 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 2 · Identidad y prestadores | Validado por el estudiante el 2026-12-05. |
 | 3 · Publicaciones propias y validación | Validado por el estudiante el 2026-12-05. |
 | 4 · Solicitudes, radicado y avisos | Validado por el estudiante el 2026-12-05. |
+| 5 · Galería, mapa y formulario largo | Implementado el 2026-12-05; pendiente de validación. |
 
-El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones.
+El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación.
 
 ## Requisitos
 
@@ -53,6 +54,7 @@ También existe el comando `cafetur-sembrar` si el entorno virtual se instaló d
 | `GET` | `/` | Información básica del servicio. |
 | `GET` | `/salud` | Estado del servicio y de la base de datos. |
 | `GET` | `/api/v1/municipios` | Municipios activos con publicaciones publicadas. |
+| `GET` | `/api/v1/municipios/activos` | Todos los municipios activos, tengan o no publicaciones. |
 | `GET` | `/api/v1/municipios/{identificador}` | Municipio con sus publicaciones agrupadas por tipo. |
 | `GET` | `/api/v1/publicaciones` | Publicaciones publicadas; admite `municipio_id`, `tipo`, `categoria_id`, `limite` y `desplazamiento`. |
 | `GET` | `/api/v1/publicaciones/{identificador}` | Ficha completa: imágenes, contactos y detalle por tipo. |
@@ -82,6 +84,11 @@ También existe el comando `cafetur-sembrar` si el entorno virtual se instaló d
 | `POST` | `/api/v1/solicitudes/{identificador}/responder` | Acepta o rechaza con motivo una reserva en revisión. |
 | `POST` | `/api/v1/solicitudes/{identificador}/responder-informacion` | Responde con un texto una solicitud de información. |
 | `POST` | `/api/v1/solicitudes/{identificador}/moderar` | Confirma o anula una autoaceptación; solo el administrador. |
+| `GET` | `/mini/` | Portada de las mini aplicaciones. |
+| `GET` | `/mini/galeria.html` | Galería navegable de una publicación (`?id=`). |
+| `GET` | `/mini/mapa.html` | Mapa interactivo con OpenStreetMap (`?id=`). |
+| `GET` | `/mini/formulario.html` | Formulario largo de publicación por pasos. |
+| `GET` | `/api/v1/dev/init-data` | Identidad firmada del administrador; solo en desarrollo. |
 | `POST` | `/telegram/webhook` | Actualizaciones de Telegram en producción. |
 
 Las rutas de identidad y de publicaciones propias exigen la cabecera `X-Telegram-Init-Data` con los datos firmados que entrega una mini aplicación de Telegram. Sin firma válida responden `401`. La documentación interactiva queda en `http://localhost:8000/docs`.
@@ -117,6 +124,7 @@ Comandos y acciones:
 | `/cuenta` | Rol, identificador de Telegram y estado de la cuenta de prestador. |
 | `/prestador` | Solicitar una cuenta de prestador; pide municipio y nombre del negocio. |
 | `/publicaciones` | Gestionar publicaciones propias: crear, editar, cargar imágenes y enviar a validación. |
+| `/formulario` | Abrir el formulario largo de publicación en la mini aplicación; solo prestador. |
 | `/solicitudes` | Según el rol: solicitudes enviadas, bandeja del prestador o consulta administrativa. |
 | `/misolicitudes` | Solicitudes que enviaste; disponible en los modos prestador y administrador. |
 | `/bandeja` | Solicitudes recibidas por el prestador aprobado. |
@@ -156,6 +164,32 @@ Valores: `visitante`, `prestador`, `administrador` o vacío. Solo aplica al iden
 
 El municipio del perfil del prestador y el municipio de cada publicación son independientes. La lista de destinos se construye con **publicaciones publicadas**, no con los perfiles de prestador. Si un municipio no tiene publicaciones publicadas, no aparece en Destinos aunque exista un negocio registrado allí.
 
+### Mini aplicaciones
+
+El servidor publica tres páginas en `/mini`:
+
+- `galeria.html?id=<publicación>`: galería navegable con miniaturas, teclado y gestos.
+- `mapa.html?id=<publicación>`: mapa Leaflet con mosaicos de OpenStreetMap y atribución.
+- `formulario.html`: formulario de publicación por pasos, con validación en el servidor.
+
+El robot agrega **Galería** y **Ver mapa** en las fichas cuando hay imágenes o coordenadas, y el prestador puede abrir el formulario con `/formulario` o desde **Mis publicaciones**. La galería y el mapa consumen la API pública; el formulario usa `initData` firmado y la misma API de publicaciones.
+
+Telegram exige **HTTPS** para los botones `web_app`. Configura `CAFETUR_URL_PUBLICA` con una dirección pública HTTPS. En desarrollo puedes usar un túnel, por ejemplo:
+
+```powershell
+cloudflared tunnel --url http://localhost:8000
+```
+
+y luego copiar la dirección HTTPS en `.env`:
+
+```text
+CAFETUR_URL_PUBLICA=https://tu-subdominio.example
+```
+
+Si la URL es HTTP, el robot crea botones de enlace normales para no romper el mensaje; en el teléfono `localhost` no es accesible. Para probar en el navegador de la computadora, inicia `uvicorn` y abre `http://localhost:8000/mini/`. Para probar en el teléfono dentro de la misma red, usa la IP local de la computadora en `CAFETUR_URL_PUBLICA`, por ejemplo `http://192.168.1.90:8000`, y mantén `uvicorn` escuchando en `0.0.0.0`. En desarrollo el formulario obtiene una identidad firmada de `/api/v1/dev/init-data`; esa ruta no existe en producción.
+
+El mapa usa los mosaicos públicos de OpenStreetMap. La atribución «© colaboradores de OpenStreetMap» y la licencia ODbL están visibles en la página. Si el tráfico crece, se debe autoalojar o contratar un proveedor de mosaicos.
+
 ### Webhook para producción
 
 Define en `.env`:
@@ -179,7 +213,7 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 99 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles y autosolicitudes de desarrollo.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 106 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y rutas de apoyo.
 
 ## Contenedores
 
@@ -201,13 +235,14 @@ src/cafetur/
 ├── esquemas/         Contratos de entrada y respuesta
 ├── servicios/        Catálogo, identidad, publicaciones, solicitudes, avisos y sesión
 ├── rutas/            Salud, catálogo, identidad, publicaciones, solicitudes y webhook
-├── robot/            Comandos, catálogo, prestadores, publicaciones, solicitudes y roles
+├── robot/            Comandos, catálogo, prestadores, publicaciones, solicitudes, roles y mini apps
 ├── utilidades/       Normalización de texto
 ├── permisos.py       Matriz de capacidades por rol
 ├── semilla.py        Datos de demostración
 ├── trabajador.py     Vencimientos y entrega de la bandeja de salida
 └── servidor.py
 migraciones/          Migraciones de Alembic
+miniapp/              Galería, mapa y formulario largo (HTML, CSS y JavaScript)
 medios/               Imágenes cargadas en desarrollo (ignorada por git)
 pruebas/              Pruebas automatizadas
 docs/                 Especificaciones, decisiones y plan

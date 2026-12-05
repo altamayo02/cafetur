@@ -12,6 +12,7 @@ RUN pip install ".[postgres]"
 
 COPY alembic.ini ./
 COPY migraciones ./migraciones
+COPY miniapp ./miniapp
 
 EXPOSE 8000
 

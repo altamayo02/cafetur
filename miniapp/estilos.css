@@ -1,0 +1,364 @@
+:root {
+  color-scheme: light dark;
+  --fondo: var(--tg-theme-bg-color, #f6f4ef);
+  --texto: var(--tg-theme-text-color, #1f1d1a);
+  --secundario: var(--tg-theme-hint-color, #6d685f);
+  --enlace: var(--tg-theme-link-color, #8a4b1f);
+  --boton: var(--tg-theme-button-color, #2f5d50);
+  --boton-texto: var(--tg-theme-button-text-color, #ffffff);
+  --tarjeta: var(--tg-theme-secondary-bg-color, #ffffff);
+  --borde: color-mix(in srgb, var(--texto) 14%, transparent);
+  --exito: #2f7d4f;
+  --error: #b23a2e;
+  --sombra: 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+.contenedor {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: 18px 18px 32px;
+}
+
+.cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.cabecera h1 {
+  font-size: clamp(1.35rem, 4vw, 1.8rem);
+  line-height: 1.2;
+  margin: 0;
+}
+
+.cabecera p {
+  color: var(--secundario);
+  margin: 4px 0 0;
+}
+
+.tarjeta {
+  background: var(--tarjeta);
+  border: 1px solid var(--borde);
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: var(--sombra);
+}
+
+.boton {
+  align-items: center;
+  background: var(--boton);
+  border: 0;
+  border-radius: 14px;
+  color: var(--boton-texto);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 650;
+  gap: 8px;
+  justify-content: center;
+  min-height: 46px;
+  padding: 12px 18px;
+  text-decoration: none;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.boton:hover {
+  transform: translateY(-1px);
+}
+
+.boton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+.boton-secundario {
+  background: transparent;
+  border: 1px solid var(--borde);
+  color: var(--texto);
+}
+
+.boton-peligro {
+  background: var(--error);
+}
+
+.boton-icono {
+  border-radius: 999px;
+  min-height: 42px;
+  min-width: 42px;
+  padding: 8px;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fila > * {
+  flex: 1 1 180px;
+}
+
+.campo {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.campo label {
+  font-weight: 650;
+}
+
+.campo input,
+.campo select,
+.campo textarea {
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  color: var(--texto);
+  font: inherit;
+  min-height: 46px;
+  padding: 10px 12px;
+  width: 100%;
+}
+
+.campo textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.campo small,
+.ayuda {
+  color: var(--secundario);
+  font-size: 0.9rem;
+}
+
+.oculto {
+  display: none !important;
+}
+
+.error {
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+  border-radius: 12px;
+  color: var(--error);
+  margin: 12px 0;
+  padding: 12px;
+}
+
+.exito {
+  background: color-mix(in srgb, var(--exito) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--exito) 35%, transparent);
+  border-radius: 12px;
+  color: var(--exito);
+  margin: 12px 0;
+  padding: 12px;
+}
+
+.cargando {
+  color: var(--secundario);
+  padding: 40px 0;
+  text-align: center;
+}
+
+.galeria {
+  display: grid;
+  gap: 14px;
+}
+
+.galeria-principal {
+  align-items: center;
+  background: #111;
+  border-radius: 18px;
+  display: flex;
+  justify-content: center;
+  min-height: 240px;
+  overflow: hidden;
+  position: relative;
+}
+
+.galeria-principal img {
+  display: block;
+  max-height: 65vh;
+  max-width: 100%;
+  object-fit: contain;
+  width: auto;
+}
+
+.contador {
+  background: rgba(0, 0, 0, 0.68);
+  border-radius: 999px;
+  bottom: 12px;
+  color: #fff;
+  font-size: 0.85rem;
+  padding: 4px 12px;
+  position: absolute;
+  right: 12px;
+}
+
+.miniaturas {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.miniaturas button {
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.miniaturas button.activa {
+  border-color: var(--boton);
+}
+
+.miniaturas img {
+  border-radius: 9px;
+  display: block;
+  height: 64px;
+  object-fit: cover;
+  width: 88px;
+}
+
+.mapa {
+  border: 1px solid var(--borde);
+  border-radius: 18px;
+  height: 62vh;
+  min-height: 320px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.leaflet-container {
+  font: inherit;
+}
+
+.pasos {
+  display: grid;
+  gap: 14px;
+}
+
+.progreso {
+  background: var(--borde);
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+}
+
+.progreso > div {
+  background: var(--boton);
+  height: 100%;
+  transition: width 0.25s ease;
+  width: 0;
+}
+
+.opciones-tipo {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.opcion-tipo {
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+}
+
+.opcion-tipo:has(input:checked) {
+  border-color: var(--boton);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--boton) 28%, transparent);
+}
+
+.opcion-tipo input {
+  accent-color: var(--boton);
+}
+
+.contacto {
+  align-items: end;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 2fr auto;
+  margin-bottom: 10px;
+  padding: 12px;
+}
+
+.resumen {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.resumen div {
+  border-bottom: 1px solid var(--borde);
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+
+.resumen dt {
+  color: var(--secundario);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.resumen dd {
+  margin: 0;
+}
+
+.acciones {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.pie {
+  color: var(--secundario);
+  font-size: 0.85rem;
+  margin-top: 18px;
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .contacto {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones {
+    flex-direction: column-reverse;
+  }
+
+  .acciones .boton {
+    width: 100%;
+  }
+}

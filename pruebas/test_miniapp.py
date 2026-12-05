@@ -1,0 +1,110 @@
+"""Pruebas de las mini aplicaciones, initData y rutas de apoyo."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
+
+from cafetur.modelos import Municipio
+from cafetur.servicios.sesion import (
+    ErrorSesion,
+    crear_datos_inicio,
+    validar_datos_inicio,
+)
+
+TOKEN = "123456:ABCDEF"
+ADMINISTRADOR = 1703608490
+DIRECTORIO = Path("miniapp").resolve()
+
+
+def _configurar_entorno(
+    monkeypatch: pytest.MonkeyPatch, ruta: Path, entorno: str = "desarrollo"
+) -> None:
+    monkeypatch.setenv("CAFETUR_BASE_DATOS", f"sqlite+aiosqlite:///{ruta.as_posix()}")
+    monkeypatch.setenv("CAFETUR_TOKEN_TELEGRAM", TOKEN)
+    monkeypatch.setenv("CAFETUR_IDENTIFICADOR_ADMINISTRADOR", str(ADMINISTRADOR))
+    monkeypatch.setenv("CAFETUR_ENTORNO", entorno)
+    monkeypatch.setenv("CAFETUR_NIVEL_REGISTRO", "CRITICAL")
+    monkeypatch.setenv("CAFETUR_DIRECTORIO_MINIAPP", str(DIRECTORIO))
+
+
+@pytest.fixture()
+def cliente_miniapp(
+    monkeypatch: pytest.MonkeyPatch,
+    motor_sincrono: tuple[Engine, Path],
+) -> TestClient:
+    _, ruta = motor_sincrono
+    _configurar_entorno(monkeypatch, ruta)
+    from cafetur.configuracion import obtener_configuracion
+    from cafetur.servidor import crear_aplicacion
+
+    obtener_configuracion.cache_clear()
+    with TestClient(crear_aplicacion()) as cliente:
+        yield cliente
+    obtener_configuracion.cache_clear()
+
+
+def test_crear_datos_inicio_se_valida() -> None:
+    ahora = datetime.now(UTC)
+    datos = crear_datos_inicio(123, "Ana", TOKEN, ahora=ahora)
+    usuario = validar_datos_inicio(datos, TOKEN, ahora=ahora)
+    assert usuario["id"] == 123
+    assert usuario["first_name"] == "Ana"
+
+    with pytest.raises(ErrorSesion):
+        crear_datos_inicio(123, "Ana", "")
+
+
+def test_ruta_dev_entrega_init_data(cliente_miniapp: TestClient) -> None:
+    respuesta = cliente_miniapp.get("/api/v1/dev/init-data")
+    assert respuesta.status_code == 200, respuesta.text
+    usuario = validar_datos_inicio(respuesta.json()["init_data"], TOKEN)
+    assert usuario["id"] == ADMINISTRADOR
+
+
+def test_ruta_dev_no_existe_en_produccion(
+    monkeypatch: pytest.MonkeyPatch,
+    motor_sincrono: tuple[Engine, Path],
+) -> None:
+    _, ruta = motor_sincrono
+    _configurar_entorno(monkeypatch, ruta, "produccion")
+    from cafetur.configuracion import obtener_configuracion
+    from cafetur.servidor import crear_aplicacion
+
+    obtener_configuracion.cache_clear()
+    try:
+        with TestClient(crear_aplicacion()) as cliente:
+            assert cliente.get("/api/v1/dev/init-data").status_code == 404
+    finally:
+        obtener_configuracion.cache_clear()
+
+
+def test_municipios_activos_incluye_sin_publicaciones(
+    cliente_miniapp: TestClient,
+    motor_sincrono: tuple[Engine, Path],
+) -> None:
+    motor, _ = motor_sincrono
+    with Session(motor) as sesion:
+        sesion.add(Municipio(nombre="Pereira", nombre_normalizado="pereira"))
+        sesion.commit()
+
+    activos = cliente_miniapp.get("/api/v1/municipios/activos")
+    assert activos.status_code == 200, activos.text
+    assert any(item["nombre"] == "Pereira" for item in activos.json())
+    assert cliente_miniapp.get("/api/v1/municipios").json() == []
+
+
+def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
+    paginas = {
+        "/mini/": "Galería, mapa y formulario",
+        "/mini/galeria.html": "Galería",
+        "/mini/mapa.html": "OpenStreetMap",
+        "/mini/formulario.html": "Nueva publicación",
+    }
+    for ruta, texto in paginas.items():
+        respuesta = cliente_miniapp.get(ruta)
+        assert respuesta.status_code == 200, f"{ruta}: {respuesta.status_code}"
+        assert texto in respuesta.text

@@ -11,7 +11,7 @@ from .base_datos import crear_fabrica_sesiones, crear_motor
 from .configuracion import obtener_configuracion
 from .registro import configurar_registro
 from .robot.principal import crear_robot
-from .rutas import catalogo, identidad, publicaciones, salud, solicitudes, telegram
+from .rutas import catalogo, dev, identidad, publicaciones, salud, solicitudes, telegram
 
 registro = logging.getLogger(__name__)
 
@@ -49,6 +49,8 @@ def crear_aplicacion() -> FastAPI:
     config = obtener_configuracion()
     directorio_medios = Path(config.directorio_medios)
     directorio_medios.mkdir(parents=True, exist_ok=True)
+    directorio_miniapp = Path(config.directorio_miniapp)
+    directorio_miniapp.mkdir(parents=True, exist_ok=True)
 
     aplicacion = FastAPI(
         title="Cafetur",
@@ -61,7 +63,13 @@ def crear_aplicacion() -> FastAPI:
         StaticFiles(directory=directorio_medios),
         name="medios",
     )
+    aplicacion.mount(
+        "/mini",
+        StaticFiles(directory=directorio_miniapp, html=True),
+        name="miniapp",
+    )
     aplicacion.include_router(salud.router)
+    aplicacion.include_router(dev.router)
     aplicacion.include_router(publicaciones.router)
     aplicacion.include_router(catalogo.router)
     aplicacion.include_router(solicitudes.router)

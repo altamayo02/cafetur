@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cafetur · Mini aplicaciones</title>
+    <link rel="stylesheet" href="estilos.css" />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  </head>
+  <body>
+    <main class="contenedor">
+      <header class="cabecera">
+        <div>
+          <h1>Cafetur</h1>
+          <p>Galería, mapa y formulario de publicaciones.</p>
+        </div>
+      </header>
+
+      <section class="tarjeta">
+        <p class="ayuda">
+          Estas aplicaciones se abren desde los botones del robot. Si estás
+          probando en el navegador, escribe el identificador de una publicación
+          publicada.
+        </p>
+        <div class="campo">
+          <label for="publicacion">Identificador de la publicación</label>
+          <input id="publicacion" inputmode="numeric" placeholder="Ejemplo: 14" />
+        </div>
+        <div class="fila">
+          <a id="enlace-galeria" class="boton" href="galeria.html">🖼️ Abrir galería</a>
+          <a id="enlace-mapa" class="boton boton-secundario" href="mapa.html">🗺️ Abrir mapa</a>
+        </div>
+        <div class="acciones">
+          <a class="boton boton-secundario" href="formulario.html">🧾 Formulario completo</a>
+        </div>
+      </section>
+
+      <p class="pie">Cafetur · Eje Cafetero</p>
+    </main>
+    <script type="module">
+      import { iniciarTelegram } from "./comun.js";
+
+      iniciarTelegram();
+      const entrada = document.querySelector("#publicacion");
+      const galeria = document.querySelector("#enlace-galeria");
+      const mapa = document.querySelector("#enlace-mapa");
+
+      function actualizar() {
+        const valor = entrada.value.trim();
+        const sufijo = valor ? `?id=${encodeURIComponent(valor)}` : "";
+        galeria.href = `galeria.html${sufijo}`;
+        mapa.href = `mapa.html${sufijo}`;
+      }
+
+      entrada.addEventListener("input", actualizar);
+      actualizar();
+    </script>
+  </body>
+</html>

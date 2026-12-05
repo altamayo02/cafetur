@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cafetur · Formulario de publicación</title>
+    <link rel="stylesheet" href="estilos.css" />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  </head>
+  <body>
+    <main class="contenedor">
+      <header class="cabecera">
+        <div>
+          <h1>Nueva publicación</h1>
+          <p>Formulario completo por pasos.</p>
+        </div>
+        <button id="cerrar" class="boton boton-secundario boton-icono" type="button" aria-label="Cerrar">
+          ✕
+        </button>
+      </header>
+
+      <div id="error" class="error oculto" role="alert" aria-live="polite"></div>
+      <div id="cargando" class="cargando">Cargando municipios y categorías…</div>
+
+      <form id="formulario" class="oculto" novalidate>
+        <div class="progreso" aria-hidden="true"><div id="barra"></div></div>
+        <p id="progreso-texto" class="ayuda">Paso 1 de 6</p>
+
+        <section class="pasos" data-paso="1">
+          <h2>¿Qué tipo de publicación es?</h2>
+          <div class="opciones-tipo">
+            <label class="opcion-tipo">
+              <input type="radio" name="tipo" value="atractivo" />
+              <strong>Atractivo</strong>
+              <span class="ayuda">Sitio natural, cultural o patrimonial.</span>
+            </label>
+            <label class="opcion-tipo">
+              <input type="radio" name="tipo" value="establecimiento" />
+              <strong>Establecimiento</strong>
+              <span class="ayuda">Hotel, finca, restaurante o café.</span>
+            </label>
+            <label class="opcion-tipo">
+              <input type="radio" name="tipo" value="ruta" />
+              <strong>Ruta o experiencia</strong>
+              <span class="ayuda">Recorrido, taller o actividad guiada.</span>
+            </label>
+            <label class="opcion-tipo">
+              <input type="radio" name="tipo" value="evento" />
+              <strong>Evento</strong>
+              <span class="ayuda">Feria, fiesta o actividad con fecha.</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="pasos oculto" data-paso="2">
+          <h2>Ubicación y categoría</h2>
+          <div class="campo">
+            <label for="municipio">Municipio</label>
+            <select id="municipio" required></select>
+          </div>
+          <div class="campo">
+            <label for="categoria">Categoría</label>
+            <select id="categoria" required></select>
+            <small id="ayuda-categoria"></small>
+          </div>
+        </section>
+
+        <section class="pasos oculto" data-paso="3">
+          <h2>Nombre y descripción</h2>
+          <div class="campo">
+            <label for="nombre">Nombre</label>
+            <input id="nombre" maxlength="160" required />
+          </div>
+          <div class="campo">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" maxlength="2000" required></textarea>
+            <small>Mínimo 10 caracteres. Describe qué hace especial este lugar o experiencia.</small>
+          </div>
+        </section>
+
+        <section class="pasos oculto" data-paso="4">
+          <h2>Detalles del tipo</h2>
+          <div data-tipo="atractivo" class="oculto">
+            <div class="campo">
+              <label for="tipo_atractivo">Tipo de atractivo</label>
+              <input id="tipo_atractivo" maxlength="40" placeholder="Natural, cultural, mirador…" />
+            </div>
+          </div>
+          <div data-tipo="establecimiento" class="oculto">
+            <div class="campo">
+              <label for="tipo_establecimiento">Tipo de establecimiento</label>
+              <input id="tipo_establecimiento" maxlength="40" placeholder="Hotel, café, restaurante…" />
+            </div>
+            <div class="campo">
+              <label for="horario">Horario</label>
+              <input id="horario" maxlength="200" placeholder="Lunes a domingo, 8:00 a 20:00" />
+            </div>
+            <div class="campo">
+              <label for="servicios">Servicios</label>
+              <textarea id="servicios" maxlength="1000"></textarea>
+            </div>
+          </div>
+          <div data-tipo="ruta" class="oculto">
+            <div class="campo">
+              <label for="duracion">Duración</label>
+              <input id="duracion" maxlength="60" placeholder="4 horas" />
+            </div>
+            <div class="campo">
+              <label for="dificultad">Dificultad</label>
+              <input id="dificultad" maxlength="30" placeholder="Baja, media, alta" />
+            </div>
+            <div class="campo">
+              <label for="precio_referencia">Precio de referencia</label>
+              <input id="precio_referencia" type="number" min="0" step="0.01" inputmode="decimal" />
+            </div>
+          </div>
+          <div data-tipo="evento" class="oculto">
+            <div class="campo">
+              <label for="fecha_inicio">Fecha de inicio</label>
+              <input id="fecha_inicio" type="date" />
+            </div>
+            <div class="campo">
+              <label for="fecha_fin">Fecha de fin (opcional)</label>
+              <input id="fecha_fin" type="date" />
+            </div>
+            <div class="campo">
+              <label for="lugar">Lugar</label>
+              <input id="lugar" maxlength="160" />
+            </div>
+          </div>
+        </section>
+
+        <section class="pasos oculto" data-paso="5">
+          <h2>Contacto y ubicación</h2>
+          <p class="ayuda">Agrega al menos un canal de contacto.</p>
+          <div id="contactos"></div>
+          <button id="agregar-contacto" class="boton boton-secundario" type="button">+ Agregar contacto</button>
+          <div class="campo" style="margin-top: 16px">
+            <label for="direccion">Dirección (opcional)</label>
+            <input id="direccion" maxlength="200" />
+          </div>
+          <div class="fila">
+            <div class="campo">
+              <label for="latitud">Latitud (opcional)</label>
+              <input id="latitud" type="number" step="0.000001" inputmode="decimal" />
+            </div>
+            <div class="campo">
+              <label for="longitud">Longitud (opcional)</label>
+              <input id="longitud" type="number" step="0.000001" inputmode="decimal" />
+            </div>
+          </div>
+          <button id="usar-ubicacion" class="boton boton-secundario" type="button">📍 Usar mi ubicación</button>
+        </section>
+
+        <section class="pasos oculto" data-paso="6">
+          <h2>Revisión final</h2>
+          <dl id="resumen" class="resumen"></dl>
+          <p class="ayuda">
+            Se guardará como borrador. Después podrás cargar imágenes y enviarla a validación
+            desde el robot.
+          </p>
+        </section>
+
+        <div class="acciones">
+          <button id="anterior" class="boton boton-secundario oculto" type="button">← Anterior</button>
+          <button id="siguiente" class="boton" type="button">Siguiente →</button>
+          <button id="guardar" class="boton boton-secundario oculto" type="button">Guardar borrador</button>
+          <button id="guardar-enviar" class="boton oculto" type="button">Guardar y enviar a validación</button>
+        </div>
+      </form>
+
+      <section id="exito" class="tarjeta oculto">
+        <h2>✅ Publicación guardada</h2>
+        <p id="exito-texto"></p>
+        <p class="ayuda">Puedes cargar imágenes desde el robot y luego enviarla a validación.</p>
+        <div class="acciones">
+          <button id="cerrar-exito" class="boton" type="button">Cerrar</button>
+        </div>
+      </section>
+
+      <p class="pie">Cafetur · Formulario de desarrollo</p>
+    </main>
+    <script type="module" src="formulario.js"></script>
+  </body>
+</html>

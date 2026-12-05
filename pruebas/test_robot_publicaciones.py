@@ -441,3 +441,15 @@ async def test_prestador_agrega_imagen_por_el_robot(tmp_path: Path) -> None:
     finally:
         await robot.session.close()
         await motor.dispose()
+
+
+async def test_prestador_abre_formulario_completo(tmp_path: Path) -> None:
+    motor, _, robot, despachador, sesion_falsa, _, _ = await _preparar(tmp_path)
+    prestador = _usuario(PRESTADOR, "Prestador")
+
+    try:
+        await despachador.feed_update(robot, _mensaje(1, prestador, "/formulario"))
+        assert any("Formulario completo" in texto for _, texto in sesion_falsa.enviados)
+    finally:
+        await robot.session.close()
+        await motor.dispose()

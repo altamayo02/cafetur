@@ -10,7 +10,7 @@ import hmac
 import json
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlencode
 
 MAXIMO_EDAD_SEGUNDOS = 86_400
 MARGEN_RELOJ_SEGUNDOS = 300
@@ -24,6 +24,33 @@ def _firma(valores: dict[str, str], token: str) -> str:
     cadena = "\n".join(f"{clave}={valor}" for clave, valor in sorted(valores.items()))
     secreto = hmac.new(b"WebAppData", token.encode("utf-8"), hashlib.sha256).digest()
     return hmac.new(secreto, cadena.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def crear_datos_inicio(
+    identificador_telegram: int,
+    nombre: str,
+    token: str,
+    ahora: datetime | None = None,
+    query_id: str = "desarrollo",
+) -> str:
+    """Firma datos de inicio equivalentes a los de una mini aplicación.
+
+    Solo se usa en desarrollo para probar las mini aplicaciones desde el
+    navegador. La firma sigue el mismo algoritmo que valida Telegram.
+    """
+    if not token:
+        raise ErrorSesion("El servidor no tiene configurado el robot de Telegram.")
+    momento = ahora or datetime.now(UTC)
+    valores = {
+        "auth_date": str(int(momento.timestamp())),
+        "query_id": query_id,
+        "user": json.dumps(
+            {"id": identificador_telegram, "first_name": nombre},
+            separators=(",", ":"),
+        ),
+    }
+    valores["hash"] = _firma(valores, token)
+    return urlencode(valores)
 
 
 def validar_datos_inicio(
