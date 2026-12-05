@@ -198,7 +198,7 @@ CAFETUR_PERMITIR_INIT_DATA_DEV=false
 
 La ruta `/api/v1/dev/init-data` solo existe en desarrollo, está pensada para el navegador y responde 404 cuando se desactiva o en producción. La Mini App nativa usa el `initData` real de Telegram.
 
-El mapa usa los mosaicos públicos de OpenStreetMap. La atribución «© colaboradores de OpenStreetMap» y la licencia ODbL están visibles en la página. En el caso normal no hay un botón para abrir OpenStreetMap: solo se ofrece un enlace de respaldo si la publicación no tiene coordenadas o si el mapa interactivo no puede cargarse. Si el tráfico crece, se debe autoalojar o contratar un proveedor de mosaicos.
+El mapa usa los mosaicos públicos de OpenStreetMap. La atribución «© colaboradores de OpenStreetMap» y la licencia ODbL aparecen una sola vez, en el control de Leaflet. En el caso normal no hay un botón para abrir OpenStreetMap: solo se ofrece un enlace de respaldo, con su propia atribución, si la publicación no tiene coordenadas o si el mapa interactivo no puede cargarse. Si el tráfico crece, se debe autoalojar o contratar un proveedor de mosaicos.
 
 ### Webhook para producción
 

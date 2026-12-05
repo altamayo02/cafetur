@@ -145,6 +145,9 @@ def test_mapa_solo_ofrece_enlace_externo_de_respaldo(cliente_miniapp: TestClient
     assert "Abrir en OpenStreetMap" not in html
     assert 'id="respaldo"' in html
     assert "Buscar en OpenStreetMap" in html
+    assert html.count("colaboradores de") == 1
+    assert html.count("openstreetmap.org/copyright") == 1
+    assert '<p class="pie">' not in html
 
 
 def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:

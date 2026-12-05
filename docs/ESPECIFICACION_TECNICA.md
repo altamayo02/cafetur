@@ -136,7 +136,7 @@ sequenceDiagram
 
 - Se sirven como archivos estáticos en `/mini` desde `CAFETUR_DIRECTORIO_MINIAPP`.
 - **Galería:** consume la API pública, navega imágenes con miniaturas, teclado y gestos.
-- **Mapa:** Leaflet con mosaicos de OpenStreetMap, marcador y atribución visible. En el caso normal no ofrece un botón externo; solo muestra un enlace de respaldo si faltan coordenadas o el mapa interactivo no carga.
+- **Mapa:** Leaflet con mosaicos de OpenStreetMap, marcador y una única atribución visible en el control de Leaflet. En el caso normal no ofrece un botón externo; solo muestra un enlace de respaldo, con su propia atribución, si faltan coordenadas o el mapa interactivo no carga.
 - **Formulario largo:** pasos para tipo, municipio, categoría, datos, contactos e imágenes posteriores; valida en el servidor con la misma API de publicaciones. El navegador solo ofrece validaciones básicas.
 - **Identidad:** la mini aplicación envía `Telegram.WebApp.initData` en `X-Telegram-Init-Data`; el servidor aplica la misma validación HMAC y la misma matriz de permisos.
 - **Controles nativos:** `BackButton` en todas las páginas, `MainButton` en el formulario, colores del tema, háptica y `openLink` para abrir OpenStreetMap fuera de la mini app.
