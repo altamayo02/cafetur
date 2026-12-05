@@ -252,6 +252,20 @@ body {
   width: 100%;
 }
 
+body.pagina-mapa .contenedor {
+  padding-bottom: 12px;
+}
+
+body.pagina-mapa .cabecera {
+  margin-bottom: 10px;
+}
+
+body.pagina-mapa .mapa {
+  height: calc(100vh - 160px);
+  height: clamp(360px, calc(100dvh - 160px), 1200px);
+  min-height: 360px;
+}
+
 .leaflet-container {
   font: inherit;
 }

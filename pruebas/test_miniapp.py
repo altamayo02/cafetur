@@ -151,6 +151,7 @@ def test_mapa_solo_ofrece_enlace_externo_de_respaldo(cliente_miniapp: TestClient
     assert 'id="direccion"' not in html
     assert 'id="cerrar-abajo"' not in html
     assert ">Cerrar<" not in html
+    assert 'class="pagina-mapa"' in html
 
 
 def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
