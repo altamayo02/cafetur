@@ -9,6 +9,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from cafetur.modelos import Municipio
+from cafetur.robot.miniapp import boton_mini, es_url_miniapp_valida
 from cafetur.servicios.sesion import (
     ErrorSesion,
     crear_datos_inicio,
@@ -56,6 +57,23 @@ def test_crear_datos_inicio_se_valida() -> None:
 
     with pytest.raises(ErrorSesion):
         crear_datos_inicio(123, "Ana", "")
+
+
+def test_validacion_de_url_para_telegram() -> None:
+    assert es_url_miniapp_valida("https://cafetur.test")
+    assert es_url_miniapp_valida("http://192.168.1.90:8000")
+    assert not es_url_miniapp_valida("http://localhost:8000")
+    assert not es_url_miniapp_valida("http://127.0.0.1:8000")
+    assert not es_url_miniapp_valida("http://[::1]:8000")
+    assert not es_url_miniapp_valida("")
+    assert not es_url_miniapp_valida("no-es-una-url")
+
+    with pytest.raises(ValueError):
+        boton_mini("Abrir", "http://localhost:8000", "formulario.html")
+
+    boton = boton_mini("Abrir", "https://cafetur.test", "galeria.html?id=1")
+    assert boton.web_app is not None
+    assert boton.web_app.url == "https://cafetur.test/mini/galeria.html?id=1"
 
 
 def test_ruta_dev_entrega_init_data(cliente_miniapp: TestClient) -> None:

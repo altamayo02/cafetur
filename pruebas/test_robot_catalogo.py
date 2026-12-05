@@ -71,6 +71,28 @@ def test_vista_publicacion_ofrece_galeria_y_mapa():
     assert mapa.web_app.url == "https://cafetur.test/mini/mapa.html?id=7"
 
 
+def test_vista_publicacion_oculta_miniapps_con_localhost():
+    _, teclado = _vista_publicacion(
+        _publicacion(imagen_principal="https://cafetur.test/foto.jpg"),
+        "http://localhost:8000",
+    )
+
+    botones = [boton for fila in teclado.inline_keyboard for boton in fila]
+    assert not any(boton.text in ("🖼️ Galería", "🗺️ Ver mapa") for boton in botones)
+
+
+def test_vista_publicacion_con_url_lan_usa_botones_de_enlace():
+    _, teclado = _vista_publicacion(
+        _publicacion(imagen_principal="https://cafetur.test/foto.jpg"),
+        "http://192.168.1.90:8000",
+    )
+
+    botones = [boton for fila in teclado.inline_keyboard for boton in fila]
+    galeria = next(boton for boton in botones if boton.text == "🖼️ Galería")
+    assert galeria.web_app is None
+    assert galeria.url == "http://192.168.1.90:8000/mini/galeria.html?id=7"
+
+
 def test_vista_publicacion_sin_prestador_no_ofrece_solicitudes():
     _, teclado = _vista_publicacion(_publicacion(prestador_id=None))
 

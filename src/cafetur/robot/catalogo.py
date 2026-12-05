@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ..configuracion import Configuracion
 from ..esquemas.catalogo import EventoResumen, MunicipioDetalle, PublicacionDetalle
 from ..servicios import catalogo, medios
-from .miniapp import boton_mini
+from .miniapp import boton_mini, es_url_miniapp_valida
 
 registro = logging.getLogger(__name__)
 
@@ -204,7 +204,7 @@ def _vista_publicacion(
             lineas.append(f"{etiqueta}: {_texto(contacto.valor, 200)}")
 
     botones: list[list[InlineKeyboardButton]] = []
-    if url_publica:
+    if url_publica and es_url_miniapp_valida(url_publica):
         if publicacion.imagenes or publicacion.imagen_principal:
             botones.append(
                 [

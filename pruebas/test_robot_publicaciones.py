@@ -197,6 +197,7 @@ async def _preparar(
         token_telegram="123456:ABCDEF",
         identificador_administrador=ADMINISTRADOR,
         directorio_medios=str(directorio),
+        url_publica="http://192.168.1.90:8000",
     )
     robot, despachador = crear_robot(config, fabrica)
     sesion_falsa = SesionFalsa()

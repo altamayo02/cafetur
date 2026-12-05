@@ -28,7 +28,7 @@ from ..permisos import PermisoDenegado
 from ..servicios import identidad, medios, publicaciones
 from . import roles
 from .avisos import enviar_aviso
-from .miniapp import boton_mini
+from .miniapp import boton_mini, es_url_miniapp_valida
 
 registro = logging.getLogger(__name__)
 
@@ -448,7 +448,7 @@ def crear_router_publicaciones(
             es_admin = actor.rol == "administrador"
             texto = texto_lista(propias, es_admin)
             teclado = teclado_lista(propias, es_admin)
-            if config.url_publica:
+            if config.url_publica and es_url_miniapp_valida(config.url_publica):
                 teclado.inline_keyboard.insert(
                     0,
                     [
@@ -542,6 +542,12 @@ def crear_router_publicaciones(
             if not await _puede_gestionar(actor):
                 await mensaje.answer("Tu cuenta de prestador debe estar aprobada para publicar.")
                 return
+        if not es_url_miniapp_valida(config.url_publica):
+            await mensaje.answer(
+                "El formulario web no está disponible: configura CAFETUR_URL_PUBLICA "
+                "con una dirección alcanzable desde Telegram."
+            )
+            return
         await mensaje.answer(
             "🧾 <b>Formulario completo</b>\n\n"
             "Abre la mini aplicación para registrar la publicación por pasos.",

@@ -140,7 +140,7 @@ sequenceDiagram
 - **Formulario largo:** pasos para tipo, municipio, categoría, datos, contactos e imágenes posteriores; valida en el servidor con la misma API de publicaciones. El navegador solo ofrece validaciones básicas.
 - **Identidad:** la mini aplicación envía `Telegram.WebApp.initData` en `X-Telegram-Init-Data`; el servidor aplica la misma validación HMAC y la misma matriz de permisos.
 - **Desarrollo:** `/api/v1/dev/init-data` firma una sesión del administrador solo en `entorno=desarrollo`, para probar desde el navegador. En producción la ruta responde 404.
-- **HTTPS:** Telegram exige HTTPS para `web_app`; con una URL HTTP el robot usa un botón de enlace normal. En desarrollo se recomienda un túnel.
+- **HTTPS:** Telegram exige HTTPS para `web_app`; con una URL HTTP el robot usa un botón de enlace normal. Si la URL es `localhost`, `127.0.0.1` o inválida, el robot omite los botones para no romper la ficha. En desarrollo se recomienda una IP LAN o un túnel.
 - No replican reglas de negocio; toda validación y persistencia ocurre en el servidor.
 
 ## 9. Mapas

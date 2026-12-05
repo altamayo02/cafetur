@@ -186,7 +186,7 @@ y luego copiar la dirección HTTPS en `.env`:
 CAFETUR_URL_PUBLICA=https://tu-subdominio.example
 ```
 
-Si la URL es HTTP, el robot crea botones de enlace normales para no romper el mensaje; en el teléfono `localhost` no es accesible. Para probar en el navegador de la computadora, inicia `uvicorn` y abre `http://localhost:8000/mini/`. Para probar en el teléfono dentro de la misma red, usa la IP local de la computadora en `CAFETUR_URL_PUBLICA`, por ejemplo `http://192.168.1.90:8000`, y mantén `uvicorn` escuchando en `0.0.0.0`. En desarrollo el formulario obtiene una identidad firmada de `/api/v1/dev/init-data`; esa ruta no existe en producción.
+Si la URL es HTTP, el robot crea botones de enlace normales; si es `localhost`, `127.0.0.1` o una dirección inválida, **omite** los botones de mini aplicación para no romper la ficha. Para probar en el navegador de la computadora, inicia `uvicorn` y abre `http://localhost:8000/mini/`. Para probar en el teléfono dentro de la misma red, usa la IP local de la computadora en `CAFETUR_URL_PUBLICA`, por ejemplo `http://192.168.1.90:8000`, y mantén `uvicorn` escuchando en `0.0.0.0`. En desarrollo el formulario obtiene una identidad firmada de `/api/v1/dev/init-data`; esa ruta no existe en producción.
 
 El mapa usa los mosaicos públicos de OpenStreetMap. La atribución «© colaboradores de OpenStreetMap» y la licencia ODbL están visibles en la página. Si el tráfico crece, se debe autoalojar o contratar un proveedor de mosaicos.
 
@@ -213,7 +213,7 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 106 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y rutas de apoyo.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 109 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y validación de sus URLs.
 
 ## Contenedores
 
