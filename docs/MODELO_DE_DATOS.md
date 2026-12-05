@@ -24,6 +24,8 @@ erDiagram
     SOLICITUD ||--o{ HISTORIAL_ESTADO : "audita"
     USUARIO ||--o{ SOLICITUD : "envía"
     USUARIO ||--o{ HISTORIAL_ESTADO : "responde"
+    SOLICITUD ||--o{ AVISO_SALIDA : "origina"
+    USUARIO ||--o{ AVISO_SALIDA : "recibe"
 
     USUARIO {
         entero identificador PK
@@ -119,16 +121,30 @@ erDiagram
         entero cantidad_personas
         texto observaciones
         texto estado
+        fecha_hora vence_en
         fecha creado_en
-        fecha vence_en
+        fecha actualizado_en
     }
     HISTORIAL_ESTADO {
         entero identificador PK
         entero publicacion_id FK
+        entero solicitud_id FK
         texto estado_anterior
         texto estado_nuevo
         texto motivo
         entero responsable_id FK
+        fecha creado_en
+        fecha actualizado_en
+    }
+    AVISO_SALIDA {
+        entero identificador PK
+        entero usuario_id FK
+        entero solicitud_id FK
+        texto texto
+        texto estado
+        entero intentos
+        texto error
+        fecha_hora enviado_en
         fecha creado_en
         fecha actualizado_en
     }
@@ -150,7 +166,8 @@ erDiagram
 | `IMAGEN` | Archivo visual asociado a una publicación. |
 | `CONTACTO` | Canal de contacto de una publicación. |
 | `SOLICITUD` | Solicitud de información o de reserva. |
-| `HISTORIAL_ESTADO` | Registro de auditoría de cambios de estado. |
+| `HISTORIAL_ESTADO` | Registro de auditoría de cambios de estado; pertenece a una publicación o a una solicitud. |
+| `AVISO_SALIDA` | Bandeja de salida duradera: aviso pendiente, enviado o fallido. |
 
 ## 4. Enumeraciones
 
@@ -164,6 +181,7 @@ erDiagram
 | `SOLICITUD.tipo` | `informacion`, `reserva` |
 | `SOLICITUD.estado` | `recibida`, `en_revision`, `aceptada`, `aceptada_auto`, `rechazada`, `cancelada`, `anulada`, `vencida` |
 | `CONTACTO.tipo` | `telefono`, `correo`, `sitio_web`, `red_social` |
+| `AVISO_SALIDA.estado` | `pendiente`, `enviado`, `fallido` |
 
 ## 5. Restricciones de unicidad
 
@@ -188,8 +206,11 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 | `PRESTADOR(estado)` | Bandeja de solicitudes de cuenta. |
 | `SOLICITUD(publicacion_id, estado)` | Bandeja de solicitudes. |
 | `SOLICITUD(usuario_id, creado_en)` | Historial del visitante. |
+| `SOLICITUD(estado, vence_en)` | Vencimiento de solicitudes abiertas. |
 | `IMAGEN(publicacion_id, orden)` | Orden de la galería. |
 | `HISTORIAL_ESTADO(publicacion_id, creado_en)` | Auditoría de publicaciones. |
+| `HISTORIAL_ESTADO(solicitud_id, creado_en)` | Auditoría de solicitudes. |
+| `AVISO_SALIDA(estado, creado_en)` | Entrega y reintento de avisos pendientes. |
 
 ## 7. Reglas de integridad
 
@@ -197,8 +218,10 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 - Cada cambio de estado de `PUBLICACION` genera una fila en `HISTORIAL_ESTADO` con el estado anterior, el nuevo, el responsable y el motivo cuando aplique.
 - `IMAGEN.ruta` acepta una dirección `http(s)` o una ruta `/medios/<archivo>`; una publicación admite máximo 8 imágenes y solo una principal.
 - `SOLICITUD.fecha_deseada` no puede ser anterior a la fecha de creación.
-- `SOLICITUD.cantidad_personas` debe ser mayor que cero.
+- `SOLICITUD.cantidad_personas` debe estar entre 1 y 100.
 - `SOLICITUD.vence_en` se calcula como 48 horas antes de `fecha_deseada`.
+- Una fila de `HISTORIAL_ESTADO` referencia exactamente una publicación o una solicitud.
+- Los avisos de `AVISO_SALIDA` se crean en la misma transacción del cambio de estado; se reintentan hasta cinco veces y luego quedan `fallido`.
 - `PRESTADOR.confianza` solo lo modifica el administrador.
 - Un `PRESTADOR` rechazado debe registrar `motivo_rechazo`; al reenviar la solicitud se limpia el motivo.
 - Un `PRESTADOR` aprobado no puede volver a solicitar cuenta; sus datos se editan desde su perfil.
@@ -207,7 +230,7 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 
 ## 8. Radicado
 
-Formato: `CAF-AAAA-NNNNNN`, por ejemplo `CAF-2026-000123`. Se genera de forma secuencial y es único.
+Formato: `CAF-AAAA-NNNNNN`, por ejemplo `CAF-2026-000123`. Se genera de forma secuencial por año; el servicio calcula el siguiente número y reintenta con una transacción anidada si otro proceso tomó el mismo valor. La unicidad la garantiza la restricción de la base de datos.
 
 ## 9. Correspondencia con la especificación funcional
 
@@ -215,7 +238,7 @@ Formato: `CAF-AAAA-NNNNNN`, por ejemplo `CAF-2026-000123`. Se genera de forma se
 |---|---|
 | Explorar por municipio | `MUNICIPIO`, `PUBLICACION`, `CATEGORIA` |
 | Ficha de detalle | `PUBLICACION`, detalle por tipo, `IMAGEN`, `CONTACTO` |
-| Solicitudes | `SOLICITUD` |
+| Solicitudes y avisos | `SOLICITUD`, `HISTORIAL_ESTADO`, `AVISO_SALIDA` |
 | Validación de publicaciones | `PUBLICACION`, `HISTORIAL_ESTADO` |
 | Validación de prestadores | `PRESTADOR`, `USUARIO` |
 | Reportes | `PUBLICACION`, `SOLICITUD`, `PRESTADOR` |

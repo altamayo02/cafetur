@@ -202,11 +202,28 @@ def _vista_publicacion(
             lineas.append(f"{etiqueta}: {_texto(contacto.valor, 200)}")
 
     botones = [
+        [
+            InlineKeyboardButton(
+                text="✉️ Pedir información",
+                callback_data=f"sol:info:{publicacion.identificador}",
+            )
+        ]
+    ]
+    if publicacion.tipo in ("establecimiento", "ruta", "evento"):
+        botones.append(
+            [
+                InlineKeyboardButton(
+                    text="📅 Reservar",
+                    callback_data=f"sol:reserva:{publicacion.identificador}",
+                )
+            ]
+        )
+    botones.append(
         _boton_volver(
             f"municipio:{publicacion.municipio_id}",
             "⬅️ Volver al municipio",
         )
-    ]
+    )
     if publicacion.tipo == "evento":
         botones.append(_boton_volver("agenda", "📅 Agenda de eventos"))
     botones.append(_boton_volver("menu", "🏠 Menú principal"))

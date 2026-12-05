@@ -26,6 +26,7 @@ CAPACIDADES: dict[str, frozenset[str]] = {
     "gestionar_municipios_categorias": frozenset({"administrador"}),
     "gestionar_usuarios": frozenset({"administrador"}),
     "consultar_todas_solicitudes": frozenset({"administrador"}),
+    "moderar_solicitudes": frozenset({"administrador"}),
     "consultar_reportes": frozenset({"administrador"}),
 }
 

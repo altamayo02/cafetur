@@ -10,8 +10,9 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 1 · Catálogo público | Validado por el estudiante el 2026-12-03. |
 | 2 · Identidad y prestadores | Validado por el estudiante el 2026-12-05. |
 | 3 · Publicaciones propias y validación | Validado por el estudiante el 2026-12-05. |
+| 4 · Solicitudes, radicado y avisos | Implementado el 2026-12-05; pendiente de validación. |
 
-El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot.
+El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones.
 
 ## Requisitos
 
@@ -70,6 +71,16 @@ También existe el comando `cafetur-sembrar` si el entorno virtual se instaló d
 | `POST` | `/api/v1/publicaciones/{identificador}/aprobar` | Publica una publicación pendiente; solo el administrador. |
 | `POST` | `/api/v1/publicaciones/{identificador}/rechazar` | Rechaza con motivo; solo el administrador. |
 | `POST` | `/api/v1/publicaciones/{identificador}/archivar` | Archiva una publicación publicada; solo el administrador. |
+| `POST` | `/api/v1/solicitudes` | Crea una solicitud de información o reserva y devuelve el radicado. |
+| `GET` | `/api/v1/solicitudes/mias` | Solicitudes enviadas por el usuario autenticado. |
+| `GET` | `/api/v1/solicitudes/bandeja` | Solicitudes recibidas por las publicaciones del prestador. |
+| `GET` | `/api/v1/solicitudes/todas` | Consulta administrativa por estado, municipio, publicación y fechas. |
+| `GET` | `/api/v1/solicitudes/resumen` | Contadores de solicitudes para el menú. |
+| `GET` | `/api/v1/solicitudes/{identificador}` | Detalle con historial si el actor tiene acceso. |
+| `POST` | `/api/v1/solicitudes/{identificador}/cancelar` | Cancela una solicitud propia recibida o en revisión. |
+| `POST` | `/api/v1/solicitudes/{identificador}/tomar` | Pone una solicitud recibida en revisión. |
+| `POST` | `/api/v1/solicitudes/{identificador}/responder` | Acepta o rechaza con motivo una solicitud en revisión. |
+| `POST` | `/api/v1/solicitudes/{identificador}/moderar` | Confirma o anula una autoaceptación; solo el administrador. |
 | `POST` | `/telegram/webhook` | Actualizaciones de Telegram en producción. |
 
 Las rutas de identidad y de publicaciones propias exigen la cabecera `X-Telegram-Init-Data` con los datos firmados que entrega una mini aplicación de Telegram. Sin firma válida responden `401`. La documentación interactiva queda en `http://localhost:8000/docs`.
@@ -87,6 +98,14 @@ Las rutas de identidad y de publicaciones propias exigen la cabecera `X-Telegram
 
 Ejecuta **una sola instancia** de sondeo; Telegram rechaza dos conexiones simultáneas con el mismo token.
 
+5. El trabajador procesa vencimientos y entrega los avisos pendientes cada 60 segundos:
+
+```powershell
+.venv\Scripts\cafetur-trabajador
+```
+
+En producción debe mantenerse en ejecución junto al robot. Sin él, los avisos quedan en la bandeja de salida y las reservas no pasan a `vencida` automáticamente.
+
 Comandos y acciones:
 
 | Acción | Resultado |
@@ -97,8 +116,12 @@ Comandos y acciones:
 | `/cuenta` | Rol, identificador de Telegram y estado de la cuenta de prestador. |
 | `/prestador` | Solicitar una cuenta de prestador; pide municipio y nombre del negocio. |
 | `/publicaciones` | Gestionar publicaciones propias: crear, editar, cargar imágenes y enviar a validación. |
+| `/solicitudes` | Según el rol: solicitudes enviadas, bandeja del prestador o consulta administrativa. |
+| `/misolicitudes` | Solicitudes enviadas por el visitante. |
+| `/bandeja` | Solicitudes recibidas por el prestador aprobado. |
 | `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
 | `/moderar` | Moderar publicaciones en revisión; solo para el administrador. |
+| `/autoaceptadas` | Confirmar o anular solicitudes autoaceptadas; solo para el administrador. |
 | `/cancelar` | Cancelar una solicitud o un rechazo en curso. |
 | `/ayuda` | Lista de comandos según el rol. |
 | `/salud` | Confirma que el robot está operativo. |
@@ -108,6 +131,8 @@ Las fichas muestran descripción, horarios o servicios cuando existen, direcció
 El flujo de prestador valida el nombre del negocio (único por municipio, normalizado), avisa al administrador y le permite aprobar o rechazar con motivo. El solicitante recibe el resultado por el mismo robot. Toda la autorización se evalúa en el servidor con la matriz de permisos.
 
 El flujo de publicaciones propias permite al prestador aprobado crear borradores, editarlos, cargar hasta 8 imágenes y enviarlos a revisión. El administrador recibe un aviso, revisa la ficha y puede aprobar, rechazar con motivo o archivar; el prestador recibe el resultado por el robot. Cada transición queda registrada en el historial de estados.
+
+Las fichas publicadas ofrecen **Pedir información** y, en establecimientos, rutas y eventos, **Reservar**. La reserva pide fecha, cantidad de personas y observaciones; el sistema valida la fecha, calcula el vencimiento 48 horas antes y entrega un radicado `CAF-AAAA-NNNNNN`. El prestador recibe el aviso, puede tomar la solicitud y aceptarla o rechazarla con motivo. Si el prestador es de confianza, la solicitud queda autoaceptada y sujeta a moderación del administrador. El visitante puede cancelar mientras esté recibida o en revisión. Los avisos se guardan en una bandeja de salida y el trabajador los reintenta si Telegram falla.
 
 ### Webhook para producción
 
@@ -141,7 +166,7 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-El servicio queda en `http://localhost:8000` y aplica las migraciones al arrancar. PostgreSQL sigue siendo el destino de producción; SQLite es solo la vía local cuando Docker no está disponible.
+El servicio queda en `http://localhost:8000` y aplica las migraciones al arrancar. Compose también inicia el trabajador, que procesa vencimientos y avisos. PostgreSQL sigue siendo el destino de producción; SQLite es solo la vía local cuando Docker no está disponible.
 
 ## Estructura
 
@@ -150,14 +175,15 @@ src/cafetur/
 ├── configuracion.py
 ├── registro.py
 ├── base_datos.py
-├── modelos/          Entidades y herencia por tipo de publicación
+├── modelos/          Entidades, herencia por tipo de publicación y solicitudes
 ├── esquemas/         Contratos de entrada y respuesta
-├── servicios/        Catálogo, identidad, publicaciones, medios y sesión
-├── rutas/            Salud, catálogo, identidad, publicaciones y webhook
-├── robot/            Comandos, catálogo, prestadores y publicaciones
+├── servicios/        Catálogo, identidad, publicaciones, solicitudes, avisos y sesión
+├── rutas/            Salud, catálogo, identidad, publicaciones, solicitudes y webhook
+├── robot/            Comandos, catálogo, prestadores, publicaciones y solicitudes
 ├── utilidades/       Normalización de texto
 ├── permisos.py       Matriz de capacidades por rol
 ├── semilla.py        Datos de demostración
+├── trabajador.py     Vencimientos y entrega de la bandeja de salida
 └── servidor.py
 migraciones/          Migraciones de Alembic
 medios/               Imágenes cargadas en desarrollo (ignorada por git)

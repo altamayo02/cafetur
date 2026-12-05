@@ -26,6 +26,7 @@ from .municipio import Municipio
 if TYPE_CHECKING:
     from .historial import HistorialEstado
     from .prestador import Prestador
+    from .solicitud import Solicitud
 
 
 class Publicacion(ModeloConFechas, Base):
@@ -74,6 +75,11 @@ class Publicacion(ModeloConFechas, Base):
         back_populates="publicacion",
         cascade="all, delete-orphan",
         order_by="HistorialEstado.identificador",
+    )
+    solicitudes: Mapped[list[Solicitud]] = relationship(
+        back_populates="publicacion",
+        cascade="all, delete-orphan",
+        order_by="Solicitud.identificador",
     )
 
     __mapper_args__ = {

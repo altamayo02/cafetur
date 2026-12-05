@@ -65,6 +65,7 @@ flowchart LR
 | Gestionar municipios y categorías | — | — | ✅ |
 | Gestionar usuarios y roles | — | — | ✅ |
 | Atender solicitudes de reserva propias | — | ✅ | ✅ |
+| Moderar solicitudes autoaceptadas | — | — | ✅ |
 | Consultar todas las solicitudes | — | — | ✅ |
 | Consultar reportes operativos | — | — | ✅ |
 

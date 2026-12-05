@@ -49,7 +49,10 @@ def test_vista_publicacion_incluye_detalle_mapa_y_contacto():
     assert "Precio de referencia: $ 85.000" in texto
     assert "openstreetmap.org/?mlat=5.056700" in texto
     assert "Teléfono: +57 606 000 0000" in texto
-    assert teclado.inline_keyboard[0][0].callback_data == "municipio:3"
+    acciones = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
+    assert "sol:info:7" in acciones
+    assert "sol:reserva:7" in acciones
+    assert "municipio:3" in acciones
 
 
 def test_vista_publicacion_escapa_html():

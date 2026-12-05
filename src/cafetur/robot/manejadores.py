@@ -17,6 +17,7 @@ from ..configuracion import Configuracion
 from ..modelos import Usuario
 from ..servicios import identidad
 from ..servicios import publicaciones as servicio_publicaciones
+from ..servicios import solicitudes as servicio_solicitudes
 from .comandos import sincronizar_comandos
 
 FabricaSesiones = async_sessionmaker[AsyncSession]
@@ -49,11 +50,14 @@ def teclado_principal(
     usuario: Usuario,
     pendientes: int = 0,
     publicaciones_pendientes: int = 0,
+    solicitudes_abiertas: int = 0,
+    autoaceptadas: int = 0,
 ) -> InlineKeyboardMarkup:
     """Teclado del menú principal según el rol del usuario."""
     filas = [
         [InlineKeyboardButton(text="🏞️ Destinos", callback_data="destinos")],
         [InlineKeyboardButton(text="📅 Agenda de eventos", callback_data="agenda")],
+        [InlineKeyboardButton(text="📨 Mis solicitudes", callback_data="sol:mias")],
     ]
     if puede_solicitar_cuenta(usuario):
         filas.append(
@@ -68,6 +72,11 @@ def teclado_principal(
         filas.append(
             [InlineKeyboardButton(text="🏷️ Mis publicaciones", callback_data="publicaciones:lista")]
         )
+    if usuario.prestador is not None and usuario.rol in ("prestador", "administrador"):
+        etiqueta_bandeja = "📥 Bandeja de solicitudes"
+        if solicitudes_abiertas:
+            etiqueta_bandeja += f" ({solicitudes_abiertas})"
+        filas.append([InlineKeyboardButton(text=etiqueta_bandeja, callback_data="sol:bandeja")])
     filas.append([InlineKeyboardButton(text="👤 Mi cuenta", callback_data="cuenta")])
     if usuario.rol == "administrador":
         etiqueta = "🛡️ Solicitudes pendientes"
@@ -84,6 +93,13 @@ def teclado_principal(
                     callback_data="publicaciones:pendientes",
                 )
             ]
+        )
+        etiqueta_auto = "🛡️ Solicitudes autoaceptadas"
+        if autoaceptadas:
+            etiqueta_auto += f" ({autoaceptadas})"
+        filas.append([InlineKeyboardButton(text=etiqueta_auto, callback_data="sol:auto")])
+        filas.append(
+            [InlineKeyboardButton(text="📋 Todas las solicitudes", callback_data="sol:todas")]
         )
     return InlineKeyboardMarkup(inline_keyboard=filas)
 
@@ -144,15 +160,18 @@ def texto_ayuda(usuario: Usuario) -> str:
         "/inicio — menú principal",
         "/destinos — explorar por municipio",
         "/agenda — próximos eventos",
+        "/solicitudes — consultar solicitudes",
         "/cuenta — tu cuenta y tu rol",
     ]
     if puede_solicitar_cuenta(usuario):
         lineas.append("/prestador — solicitar cuenta de prestador")
     if usuario.rol in ("prestador", "administrador"):
         lineas.append("/publicaciones — gestionar tus publicaciones")
+        lineas.append("/bandeja — atender solicitudes recibidas")
     if usuario.rol == "administrador":
         lineas.append("/pendientes — revisar solicitudes de prestador")
         lineas.append("/moderar — moderar publicaciones en revisión")
+        lineas.append("/autoaceptadas — moderar solicitudes autoaceptadas")
     lineas.extend(
         [
             "/cancelar — cancelar una solicitud en curso",
@@ -196,8 +215,24 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
                 if actor.rol == "administrador"
                 else 0
             )
+            solicitudes_abiertas = (
+                await servicio_solicitudes.contar_abiertas_prestador(sesion, actor)
+                if actor.rol in ("prestador", "administrador")
+                else 0
+            )
+            autoaceptadas = (
+                await servicio_solicitudes.contar_autoaceptadas(sesion, actor)
+                if actor.rol == "administrador"
+                else 0
+            )
             texto = texto_bienvenida(actor)
-            teclado = teclado_principal(actor, pendientes, publicaciones_pendientes)
+            teclado = teclado_principal(
+                actor,
+                pendientes,
+                publicaciones_pendientes,
+                solicitudes_abiertas,
+                autoaceptadas,
+            )
         if mensaje.bot is not None:
             await sincronizar_comandos(mensaje.bot, telegram.id, actor.rol)
         await mensaje.answer(texto, reply_markup=teclado)

@@ -55,6 +55,7 @@ flowchart TB
 | Lógica de negocio | Catálogo, publicaciones, solicitudes, validación y estados. |
 | Servicio de medios | Carga, validación y entrega de imágenes. |
 | Servicio de reportes | Consultas agregadas por rango de fechas. |
+| Trabajador | Planificador de vencimientos y entrega reintentable de la bandeja de salida. |
 | Base de datos | Persistencia relacional. |
 | Almacén de archivos | Imágenes y documentos. |
 
@@ -168,7 +169,34 @@ Reglas implementadas en el servicio de publicaciones:
 - **Imágenes:** máximo 8 por publicación, con una principal; al retirar la principal se promueve la siguiente. Se aceptan direcciones `http(s)` o rutas `/medios/<archivo>`.
 - **Medios (DA-08):** el adaptador local guarda las fotos en `CAFETUR_DIRECTORIO_MEDIOS`, las sirve en `/medios` y rechaza formatos distintos de JPG, PNG o WebP o archivos de más de 5 MB. El robot descarga la foto de Telegram y la envía después con `FSInputFile`.
 
-## 11. Despliegue
+## 11. Flujo de solicitudes, avisos y vencimiento
+
+```mermaid
+stateDiagram-v2
+    [*] --> Recibida
+    Recibida --> EnRevision: el prestador la toma
+    Recibida --> AceptadaAuto: prestador de confianza
+    Recibida --> Cancelada: cancela el visitante
+    Recibida --> Vencida: plazo cumplido
+    EnRevision --> Aceptada: el prestador acepta
+    EnRevision --> Rechazada: el prestador rechaza
+    EnRevision --> Cancelada: cancela el visitante
+    EnRevision --> Vencida: plazo cumplido
+    AceptadaAuto --> Aceptada: moderación conforme
+    AceptadaAuto --> Anulada: moderación revierte
+```
+
+- **Radicado:** formato `CAF-AAAA-NNNNNN`, secuencial por año. El servicio calcula el siguiente número y reintenta dentro de una transacción anidada si otro proceso tomó el mismo valor; la unicidad la garantiza la base de datos.
+- **Validación:** la publicación debe estar `publicado` y no pertenecer al solicitante. La información exige un mensaje; la reserva exige fecha no pasada y cantidad entre 1 y 100 personas. `vence_en` se calcula como la fecha deseada a las 00:00 UTC menos 48 horas.
+- **Duplicados:** una misma persona no puede abrir dos solicitudes del mismo tipo sobre la misma publicación dentro de una ventana de 30 minutos si la anterior sigue abierta.
+- **Autoaceptación:** solo aplica a publicaciones de prestadores aprobados con `confianza`; el estado queda en `aceptada_auto` y el administrador lo confirma como `aceptada` o lo revierte como `anulada` con motivo.
+- **Cancelación:** el visitante solo cancela solicitudes `recibida` o `en_revision`; una solicitud aceptada, rechazada o vencida no se cancela desde este flujo.
+- **Vencimiento (DA-07):** el trabajador revisa las solicitudes abiertas y pasa a `vencida` las reservas cuyo plazo ya expiró; avisa al visitante y al prestador.
+- **Bandeja de salida (DA-06):** cada aviso se guarda en `aviso_salida` dentro de la misma transacción que el cambio de estado. El trabajador los entrega por Telegram, reintenta hasta cinco veces y conserva el error para diagnóstico.
+- **Trazabilidad:** cada transición de solicitud genera una fila en `historial_estado` con estado anterior, nuevo, responsable y motivo cuando aplique.
+- **Rutas:** `POST /api/v1/solicitudes`, `GET /api/v1/solicitudes/mias`, `/bandeja`, `/todas` y `/resumen`, además de `/{id}` y las acciones `cancelar`, `tomar`, `responder` y `moderar`. La consulta `/todas` admite filtros por estado, municipio, publicación y rango de fechas.
+
+## 12. Despliegue
 
 ```mermaid
 flowchart LR
@@ -177,17 +205,20 @@ flowchart LR
     CI --> IMG[Imágenes de contenedor]
     IMG --> APP[Servidor de aplicación]
     IMG --> ROB[Proceso del robot]
+    IMG --> TRA[Proceso del trabajador]
     APP --> BD[(Base de datos)]
     APP --> ARC[(Almacén de archivos)]
     ROB --> APP
+    TRA --> BD
+    TRA --> TG[Telegram]
 ```
 
-- **Desarrollo:** contenedores locales con Compose.
-- **Producción:** un servidor de aplicación, un proceso de robot y una base de datos administrada.
+- **Desarrollo:** contenedores locales con Compose; el trabajador se ejecuta con `cafetur-trabajador` o el servicio correspondiente en Compose.
+- **Producción:** un servidor de aplicación, un proceso de robot, un proceso de trabajador y una base de datos administrada.
 - **Migraciones:** se aplican antes de iniciar la nueva versión.
 - **Copias de seguridad:** diarias de la base de datos y del almacén de archivos.
 
-## 12. Requisitos no funcionales
+## 13. Requisitos no funcionales
 
 | Categoría | Requisito |
 |---|---|
@@ -199,6 +230,6 @@ flowchart LR
 | Observabilidad | Registro de errores y de transiciones de estado. |
 | Mantenibilidad | Módulos por dominio, migraciones versionadas y pruebas. |
 
-## 13. Plan y asuntos abiertos
+## 14. Plan y asuntos abiertos
 
 El plan de incrementos y el registro de asuntos abiertos están en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md). Las decisiones de arquitectura ratificadas están en [`DECISIONES_ARQUITECTURA.md`](DECISIONES_ARQUITECTURA.md).

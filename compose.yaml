@@ -28,5 +28,16 @@ services:
         condition: service_healthy
     command: sh -c "alembic upgrade head && uvicorn cafetur.servidor:app --host 0.0.0.0 --port 8000"
 
+  trabajador:
+    build: .
+    env_file:
+      - .env
+    environment:
+      CAFETUR_BASE_DATOS: postgresql+asyncpg://cafetur:cafetur@base_datos:5432/cafetur
+    depends_on:
+      base_datos:
+        condition: service_healthy
+    command: cafetur-trabajador
+
 volumes:
   datos_bd:

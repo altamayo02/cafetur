@@ -1,0 +1,382 @@
+"""Pruebas de los flujos de solicitudes en el robot de Telegram."""
+
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+from aiogram import Bot
+from aiogram.client.session.base import BaseSession
+from aiogram.methods import (
+    AnswerCallbackQuery,
+    EditMessageText,
+    GetFile,
+    GetMe,
+    SendMessage,
+)
+from aiogram.types import (
+    CallbackQuery,
+    Chat,
+    File,
+    Message,
+    Update,
+    User,
+)
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import StaticPool
+
+from cafetur.configuracion import Configuracion
+from cafetur.modelos import Base, Categoria, Establecimiento, Municipio, Solicitud
+from cafetur.robot.principal import crear_robot
+from cafetur.servicios import identidad
+
+ADMINISTRADOR = 1703608480
+PRESTADOR = 1703608481
+CONFIANZA = 1703608482
+VISITANTE = 1703608483
+
+
+class SesionFalsa(BaseSession):
+    """Sesión de Telegram que registra mensajes sin salir a la red."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.enviados: list[tuple[int, str]] = []
+        self.alertas: list[str | None] = []
+
+    async def close(self) -> None:
+        return None
+
+    async def make_request(self, bot: Bot, method, timeout=None):
+        if isinstance(method, AnswerCallbackQuery):
+            self.alertas.append(method.text)
+            return True
+        if isinstance(method, GetMe):
+            return User(id=9196669041, is_bot=True, first_name="cafetur")
+        if isinstance(method, GetFile):
+            return File(
+                file_id=method.file_id,
+                file_unique_id=method.file_id,
+                file_path="foto.jpg",
+                file_size=1024,
+            )
+        if isinstance(method, (SendMessage, EditMessageText)):
+            texto = method.text or ""
+            self.enviados.append((method.chat_id, texto))
+            return Message(
+                message_id=len(self.enviados),
+                date=datetime.now(UTC),
+                chat=Chat(id=method.chat_id, type="private"),
+                text=texto,
+            )
+        return True
+
+    async def stream_content(
+        self,
+        url: str,
+        headers=None,
+        timeout: int = 30,
+        chunk_size: int = 65536,
+        raise_for_status: bool = True,
+    ):
+        yield b"datos-de-prueba"
+
+
+def _usuario(identificador: int, nombre: str) -> User:
+    return User(id=identificador, is_bot=False, first_name=nombre)
+
+
+def _mensaje(update_id: int, usuario: User, texto: str) -> Update:
+    chat = Chat(id=usuario.id, type="private")
+    return Update(
+        update_id=update_id,
+        message=Message(
+            message_id=update_id,
+            date=datetime.now(UTC),
+            chat=chat,
+            from_user=usuario,
+            text=texto,
+        ),
+    )
+
+
+def _callback(update_id: int, usuario: User, datos: str) -> Update:
+    chat = Chat(id=usuario.id, type="private")
+    return Update(
+        update_id=update_id,
+        callback_query=CallbackQuery(
+            id=f"callback-{update_id}",
+            from_user=usuario,
+            chat_instance="prueba",
+            data=datos,
+            message=Message(
+                message_id=update_id,
+                date=datetime.now(UTC),
+                chat=chat,
+                from_user=usuario,
+                text="solicitudes",
+            ),
+        ),
+    )
+
+
+def _notificaciones(sesion: SesionFalsa, destinatario: int) -> list[str]:
+    return [texto for chat, texto in sesion.enviados if chat == destinatario]
+
+
+def _radicado(textos: list[str]) -> str:
+    for texto in textos:
+        for linea in texto.splitlines():
+            if linea.startswith("Radicado: "):
+                return linea.removeprefix("Radicado: ").replace("<b>", "").replace("</b>", "")
+    raise AssertionError("No se encontró el radicado en los mensajes enviados.")
+
+
+async def _preparar(
+    directorio: Path,
+) -> tuple[
+    AsyncEngine,
+    async_sessionmaker[AsyncSession],
+    Bot,
+    object,
+    SesionFalsa,
+    int,
+    int,
+]:
+    motor = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        poolclass=StaticPool,
+        connect_args={"check_same_thread": False},
+    )
+    async with motor.begin() as conexion:
+        await conexion.run_sync(Base.metadata.create_all)
+
+    fabrica = async_sessionmaker(motor, expire_on_commit=False)
+    async with fabrica() as sesion:
+        municipio = Municipio(nombre="Manizales", nombre_normalizado="manizales")
+        categoria = Categoria(
+            nombre="Alojamiento",
+            nombre_normalizado="alojamiento",
+            tipo="establecimiento",
+        )
+        sesion.add_all([municipio, categoria])
+        await sesion.flush()
+
+        administrador = await identidad.resolver_usuario(
+            sesion, ADMINISTRADOR, "Administrador", ADMINISTRADOR
+        )
+        proveedor = await identidad.resolver_usuario(sesion, PRESTADOR, "Prestador")
+        cuenta = await identidad.solicitar_cuenta(
+            sesion,
+            proveedor,
+            municipio.identificador,
+            "Hotel de Prueba",
+        )
+        await identidad.aprobar_prestador(sesion, cuenta.identificador, administrador)
+
+        confianza = await identidad.resolver_usuario(sesion, CONFIANZA, "Confianza")
+        cuenta_confianza = await identidad.solicitar_cuenta(
+            sesion,
+            confianza,
+            municipio.identificador,
+            "Finca de Confianza",
+        )
+        await identidad.aprobar_prestador(sesion, cuenta_confianza.identificador, administrador)
+        proveedor_confianza = confianza.prestador
+        assert proveedor_confianza is not None
+        proveedor_confianza.confianza = True
+
+        publicacion = Establecimiento(
+            tipo="establecimiento",
+            nombre="Hotel de Prueba",
+            nombre_normalizado="hotel de prueba",
+            descripcion="Un hotel para las pruebas del robot.",
+            municipio=municipio,
+            categoria=categoria,
+            prestador=proveedor.prestador,
+            estado="publicado",
+        )
+        publicacion_confianza = Establecimiento(
+            tipo="establecimiento",
+            nombre="Finca de Confianza",
+            nombre_normalizado="finca de confianza",
+            descripcion="Una finca con aceptación automática.",
+            municipio=municipio,
+            categoria=categoria,
+            prestador=proveedor_confianza,
+            estado="publicado",
+        )
+        sesion.add_all([publicacion, publicacion_confianza])
+        await sesion.commit()
+        publicacion_id = publicacion.identificador
+        publicacion_confianza_id = publicacion_confianza.identificador
+
+    config = Configuracion(
+        token_telegram="123456:ABCDEF",
+        identificador_administrador=ADMINISTRADOR,
+        directorio_medios=str(directorio),
+    )
+    robot, despachador = crear_robot(config, fabrica)
+    sesion_falsa = SesionFalsa()
+    robot.session = sesion_falsa
+    return (
+        motor,
+        fabrica,
+        robot,
+        despachador,
+        sesion_falsa,
+        publicacion_id,
+        publicacion_confianza_id,
+    )
+
+
+async def _solicitud(fabrica: async_sessionmaker[AsyncSession], radicado: str) -> Solicitud:
+    async with fabrica() as sesion:
+        consulta = select(Solicitud).where(Solicitud.radicado == radicado)
+        solicitud = await sesion.scalar(consulta)
+        assert solicitud is not None
+        return solicitud
+
+
+async def test_visitante_solicita_y_prestador_atiende(tmp_path: Path) -> None:
+    (
+        motor,
+        fabrica,
+        robot,
+        despachador,
+        sesion_falsa,
+        publicacion_id,
+        _,
+    ) = await _preparar(tmp_path)
+    visitante = _usuario(VISITANTE, "Visitante")
+    prestador = _usuario(PRESTADOR, "Prestador")
+
+    try:
+        await despachador.feed_update(robot, _callback(1, visitante, f"sol:info:{publicacion_id}"))
+        assert any(
+            "Solicitud de información" in texto
+            for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+
+        await despachador.feed_update(
+            robot, _mensaje(2, visitante, "Quisiera saber si hay habitaciones en enero.")
+        )
+        textos = _notificaciones(sesion_falsa, VISITANTE)
+        assert any("Solicitud registrada" in texto for texto in textos)
+        radicado = _radicado(textos)
+        assert any("Nueva solicitud" in texto for texto in _notificaciones(sesion_falsa, PRESTADOR))
+
+        solicitud = await _solicitud(fabrica, radicado)
+        identificador = solicitud.identificador
+        assert solicitud.estado == "recibida"
+
+        await despachador.feed_update(robot, _mensaje(3, prestador, "/bandeja"))
+        assert any(
+            "Bandeja de solicitudes" in texto for texto in _notificaciones(sesion_falsa, PRESTADOR)
+        )
+
+        await despachador.feed_update(robot, _callback(4, prestador, f"sol:ver:{identificador}"))
+        assert any(radicado in texto for texto in _notificaciones(sesion_falsa, PRESTADOR))
+
+        await despachador.feed_update(robot, _callback(5, prestador, f"sol:tomar:{identificador}"))
+        assert any("en revisión" in texto for texto in _notificaciones(sesion_falsa, VISITANTE))
+
+        await despachador.feed_update(
+            robot, _callback(6, prestador, f"sol:aceptar:{identificador}")
+        )
+        assert any(
+            "aceptada" in texto.lower() for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+
+        actualizada = await _solicitud(fabrica, radicado)
+        assert actualizada.estado == "aceptada"
+    finally:
+        await robot.session.close()
+        await motor.dispose()
+
+
+async def test_visitante_cancela_su_solicitud(tmp_path: Path) -> None:
+    (
+        motor,
+        fabrica,
+        robot,
+        despachador,
+        sesion_falsa,
+        publicacion_id,
+        _,
+    ) = await _preparar(tmp_path)
+    visitante = _usuario(VISITANTE, "Visitante")
+
+    try:
+        await despachador.feed_update(robot, _callback(1, visitante, f"sol:info:{publicacion_id}"))
+        await despachador.feed_update(
+            robot, _mensaje(2, visitante, "Necesito información sobre tarifas.")
+        )
+        textos = _notificaciones(sesion_falsa, VISITANTE)
+        radicado = _radicado(textos)
+        solicitud = await _solicitud(fabrica, radicado)
+
+        await despachador.feed_update(
+            robot,
+            _callback(3, visitante, f"sol:cancelar:{solicitud.identificador}"),
+        )
+        assert any(
+            "cancelada" in texto.lower() for texto in _notificaciones(sesion_falsa, PRESTADOR)
+        )
+        cancelada = await _solicitud(fabrica, radicado)
+        assert cancelada.estado == "cancelada"
+    finally:
+        await robot.session.close()
+        await motor.dispose()
+
+
+async def test_autoaceptacion_y_moderacion_desde_el_robot(tmp_path: Path) -> None:
+    (
+        motor,
+        fabrica,
+        robot,
+        despachador,
+        sesion_falsa,
+        _,
+        publicacion_confianza_id,
+    ) = await _preparar(tmp_path)
+    visitante = _usuario(VISITANTE, "Visitante")
+    administrador = _usuario(ADMINISTRADOR, "Administrador")
+    fecha = (date.today() + timedelta(days=10)).strftime("%d/%m/%Y")
+
+    try:
+        await despachador.feed_update(
+            robot,
+            _callback(1, visitante, f"sol:reserva:{publicacion_confianza_id}"),
+        )
+        await despachador.feed_update(robot, _mensaje(2, visitante, fecha))
+        await despachador.feed_update(robot, _mensaje(3, visitante, "2"))
+        await despachador.feed_update(robot, _mensaje(4, visitante, "Llegamos en la tarde."))
+
+        textos = _notificaciones(sesion_falsa, VISITANTE)
+        assert any("aceptada automáticamente" in texto for texto in textos)
+        radicado = _radicado(textos)
+        solicitud = await _solicitud(fabrica, radicado)
+        assert solicitud.estado == "aceptada_auto"
+
+        await despachador.feed_update(robot, _mensaje(5, administrador, "/autoaceptadas"))
+        assert any(
+            "Solicitudes · Autoaceptadas" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+        await despachador.feed_update(
+            robot,
+            _callback(6, administrador, f"sol:aprobar:{solicitud.identificador}"),
+        )
+        confirmada = await _solicitud(fabrica, radicado)
+        assert confirmada.estado == "aceptada"
+        assert any(
+            "confirmada" in texto.lower() for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+    finally:
+        await robot.session.close()
+        await motor.dispose()

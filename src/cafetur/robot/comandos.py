@@ -23,6 +23,7 @@ COMANDOS_VISITANTE = (
     BotCommand(command="destinos", description="Explorar destinos por municipio"),
     BotCommand(command="agenda", description="Próximos eventos"),
     BotCommand(command="prestador", description="Solicitar una cuenta de prestador"),
+    BotCommand(command="solicitudes", description="Consultar solicitudes"),
     BotCommand(command="cuenta", description="Tu cuenta y tu rol"),
     BotCommand(command="ayuda", description="Ver los comandos disponibles"),
     BotCommand(command="salud", description="Estado del robot"),
@@ -31,6 +32,7 @@ COMANDOS_VISITANTE = (
 COMANDOS_PRESTADOR = (
     *COMANDOS_VISITANTE,
     BotCommand(command="publicaciones", description="Gestionar tus publicaciones"),
+    BotCommand(command="bandeja", description="Atender solicitudes recibidas"),
     BotCommand(command="cancelar", description="Cancelar una conversación en curso"),
 )
 
@@ -38,6 +40,7 @@ COMANDOS_ADMINISTRADOR = (
     *COMANDOS_PRESTADOR,
     BotCommand(command="pendientes", description="Revisar solicitudes de prestador"),
     BotCommand(command="moderar", description="Moderar publicaciones en revisión"),
+    BotCommand(command="autoaceptadas", description="Moderar solicitudes autoaceptadas"),
 )
 
 _sincronizados: set[tuple[int, str]] = set()
