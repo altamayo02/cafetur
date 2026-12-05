@@ -98,7 +98,7 @@ Comandos y acciones:
 | `/prestador` | Solicitar una cuenta de prestador; pide municipio y nombre del negocio. |
 | `/publicaciones` | Gestionar publicaciones propias: crear, editar, cargar imágenes y enviar a validación. |
 | `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
-| `/pendientes-publicaciones` | Moderar publicaciones en revisión; solo para el administrador. |
+| `/moderar` | Moderar publicaciones en revisión; solo para el administrador. |
 | `/cancelar` | Cancelar una solicitud o un rechazo en curso. |
 | `/ayuda` | Lista de comandos según el rol. |
 | `/salud` | Confirma que el robot está operativo. |

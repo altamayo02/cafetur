@@ -12,6 +12,7 @@ from ..base_datos import crear_fabrica_sesiones, crear_motor
 from ..configuracion import Configuracion, obtener_configuracion
 from ..registro import configurar_registro
 from .catalogo import crear_router_catalogo
+from .comandos import identificadores_prestadores, publicar_comandos
 from .manejadores import crear_router_principal
 from .prestadores import crear_router_prestadores
 from .publicaciones import crear_router_publicaciones
@@ -52,6 +53,8 @@ async def _ejecutar_sondeo(config: Configuracion) -> None:
     fabrica_sesiones = crear_fabrica_sesiones(motor)
     robot, despachador = crear_robot(config, fabrica_sesiones)
     try:
+        prestadores = await identificadores_prestadores(fabrica_sesiones)
+        await publicar_comandos(robot, config, prestadores)
         registro.info("Robot iniciado en modo sondeo")
         await despachador.start_polling(robot)
     finally:
@@ -73,6 +76,8 @@ def configurar_webhook() -> None:
 
 
 async def _registrar_webhook(config: Configuracion) -> None:
+    motor = crear_motor(config)
+    fabrica_sesiones = crear_fabrica_sesiones(motor)
     robot = Bot(
         token=config.token_telegram,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
@@ -80,6 +85,9 @@ async def _registrar_webhook(config: Configuracion) -> None:
     try:
         direccion = f"{config.url_publica.rstrip('/')}/telegram/webhook"
         await robot.set_webhook(direccion, secret_token=config.secreto_webhook)
+        prestadores = await identificadores_prestadores(fabrica_sesiones)
+        await publicar_comandos(robot, config, prestadores)
         registro.info("Webhook registrado en %s", direccion)
     finally:
         await robot.session.close()
+        await motor.dispose()

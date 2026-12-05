@@ -17,6 +17,7 @@ from ..configuracion import Configuracion
 from ..modelos import Usuario
 from ..servicios import identidad
 from ..servicios import publicaciones as servicio_publicaciones
+from .comandos import sincronizar_comandos
 
 FabricaSesiones = async_sessionmaker[AsyncSession]
 
@@ -151,7 +152,7 @@ def texto_ayuda(usuario: Usuario) -> str:
         lineas.append("/publicaciones — gestionar tus publicaciones")
     if usuario.rol == "administrador":
         lineas.append("/pendientes — revisar solicitudes de prestador")
-        lineas.append("/pendientes-publicaciones — moderar publicaciones")
+        lineas.append("/moderar — moderar publicaciones en revisión")
     lineas.extend(
         [
             "/cancelar — cancelar una solicitud en curso",
@@ -197,6 +198,8 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
             )
             texto = texto_bienvenida(actor)
             teclado = teclado_principal(actor, pendientes, publicaciones_pendientes)
+        if mensaje.bot is not None:
+            await sincronizar_comandos(mensaje.bot, telegram.id, actor.rol)
         await mensaje.answer(texto, reply_markup=teclado)
 
     async def _mostrar_cuenta(mensaje: Message, telegram: User) -> None:
@@ -204,6 +207,8 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
             actor = await _actor(sesion, telegram)
             await sesion.commit()
             texto = texto_cuenta(actor)
+        if mensaje.bot is not None:
+            await sincronizar_comandos(mensaje.bot, telegram.id, actor.rol)
         await mensaje.answer(texto)
 
     @router.message(CommandStart())

@@ -505,8 +505,8 @@ def crear_router_publicaciones(
         if mensaje.from_user is not None:
             await _mostrar_lista(mensaje, mensaje.from_user)
 
-    @router.message(Command("pendientes-publicaciones"))
-    async def comando_pendientes(mensaje: Message) -> None:
+    @router.message(Command("moderar"))
+    async def comando_moderar(mensaje: Message) -> None:
         """Lista las publicaciones pendientes; solo para el administrador."""
         if mensaje.from_user is not None:
             await _mostrar_pendientes(mensaje, mensaje.from_user)
@@ -1048,7 +1048,7 @@ def crear_router_publicaciones(
         identificador = datos.get("publicacion_id")
         if not isinstance(identificador, int):
             await state.clear()
-            await mensaje.answer("La revisión se interrumpió. Abre /pendientes-publicaciones.")
+            await mensaje.answer("La revisión se interrumpió. Abre /moderar.")
             return
         async with fabrica_sesiones() as sesion:
             actor = await _actor(sesion, mensaje.from_user)

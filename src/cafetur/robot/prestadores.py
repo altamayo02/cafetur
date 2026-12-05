@@ -22,6 +22,7 @@ from ..modelos import Municipio, Prestador, Usuario
 from ..permisos import PermisoDenegado
 from ..servicios import identidad
 from .avisos import enviar_aviso
+from .comandos import actualizar_comandos
 
 registro = logging.getLogger(__name__)
 
@@ -391,6 +392,7 @@ def crear_router_prestadores(
             except TelegramBadRequest:
                 registro.debug("No se pudo editar el mensaje de la solicitud aprobada.")
         await enviar_aviso(callback.bot, destinatario, aviso)
+        await actualizar_comandos(callback.bot, destinatario, "prestador")
 
     @router.callback_query(F.data.startswith("admin:rechazar:"))
     async def callback_rechazar(callback: CallbackQuery, state: FSMContext) -> None:
