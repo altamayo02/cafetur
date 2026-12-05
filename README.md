@@ -9,7 +9,7 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 0 · Cimientos | Validado por el estudiante el 2026-12-04. |
 | 1 · Catálogo público | Validado por el estudiante el 2026-12-03. |
 | 2 · Identidad y prestadores | Validado por el estudiante el 2026-12-05. |
-| 3 · Publicaciones propias y validación | Implementado; pendiente de validación del estudiante. |
+| 3 · Publicaciones propias y validación | Validado por el estudiante el 2026-12-05. |
 
 El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot.
 
