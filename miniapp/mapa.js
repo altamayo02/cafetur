@@ -2,6 +2,7 @@ import {
   abrirEnlace,
   cerrar,
   configurarBotonAtras,
+  enTelegram,
   iniciarTelegram,
   mostrarError,
   parametro,
@@ -17,15 +18,13 @@ const error = document.querySelector("#error");
 const cargando = document.querySelector("#cargando");
 const contenido = document.querySelector("#contenido");
 const mapaElemento = document.querySelector("#mapa");
-const direccion = document.querySelector("#direccion");
 const respaldo = document.querySelector("#respaldo");
 const respaldoTexto = document.querySelector("#respaldo-texto");
 const externo = document.querySelector("#externo");
 const cerrarBoton = document.querySelector("#cerrar");
-const cerrarAbajo = document.querySelector("#cerrar-abajo");
 
 cerrarBoton.addEventListener("click", cerrar);
-cerrarAbajo.addEventListener("click", cerrar);
+if (enTelegram()) cerrarBoton.classList.add("oculto");
 externo.addEventListener("click", (evento) => {
   evento.preventDefault();
   abrirEnlace(externo.href);
@@ -45,7 +44,9 @@ async function cargar(publicacionId) {
     const publicacion = await pedirJson(`/api/v1/publicaciones/${publicacionId}`);
     titulo.textContent = publicacion.nombre;
     subtitulo.textContent = publicacion.municipio || "";
-    direccion.textContent = publicacion.direccion || "";
+    const referencia = [publicacion.direccion, publicacion.municipio]
+      .filter(Boolean)
+      .join(", ");
     cargando.classList.add("oculto");
 
     const latitud = Number(publicacion.latitud);
@@ -57,7 +58,8 @@ async function cargar(publicacionId) {
 
     if (!tieneUbicacion) {
       respaldoTexto.textContent =
-        "Esta publicación no tiene coordenadas. Puedes buscarla en OpenStreetMap.";
+        `Esta publicación no tiene coordenadas${referencia ? ` (${referencia})` : ""}. ` +
+        "Puedes buscarla en OpenStreetMap.";
       externo.href = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
         [publicacion.nombre, publicacion.municipio, publicacion.direccion]
           .filter(Boolean)
@@ -74,7 +76,8 @@ async function cargar(publicacionId) {
 
     if (typeof L === "undefined") {
       respaldoTexto.textContent =
-        "No se pudo cargar el mapa interactivo. Puedes abrirlo en OpenStreetMap.";
+        `No se pudo cargar el mapa interactivo${referencia ? ` (${referencia})` : ""}. ` +
+        "Puedes abrirlo en OpenStreetMap.";
       mapaElemento.classList.add("oculto");
       respaldo.classList.remove("oculto");
       return;

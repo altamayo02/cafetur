@@ -174,7 +174,7 @@ El servidor publica tres páginas en `/mini`:
 
 El robot agrega **Galería** y **Ver mapa** en las fichas cuando hay imágenes o coordenadas, y el prestador puede abrir el formulario con `/formulario` o desde **Mis publicaciones**. La galería y el mapa consumen la API pública; el formulario usa `initData` firmado y la misma API de publicaciones.
 
-Con HTTPS, los botones son `web_app` y se abren **dentro de Telegram** como Mini Apps nativas. Las páginas usan `BackButton`, `MainButton` en el formulario, colores del tema, háptica y `openLink` para el mapa.
+Con HTTPS, los botones son `web_app` y se abren **dentro de Telegram** como Mini Apps nativas. Las páginas usan `BackButton`, `MainButton` en el formulario, colores del tema, háptica y `openLink` para el mapa. Dentro de Telegram no se muestran botones de cierre duplicados: se usan el botón atrás nativo y la X de Telegram. La dirección del lugar aparece en el popup del mapa; solo el bloque de respaldo repite la referencia si no hay mapa.
 
 Telegram exige **HTTPS** para los botones `web_app`. Configura `CAFETUR_URL_PUBLICA` con una dirección pública HTTPS. En desarrollo puedes usar un túnel, por ejemplo:
 

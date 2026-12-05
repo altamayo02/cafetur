@@ -3,6 +3,7 @@ import {
   configurarAccionPrincipal,
   configurarBotonAtras,
   crearElemento,
+  enTelegram,
   fechaLegible,
   iniciarTelegram,
   limpiarError,
@@ -49,7 +50,6 @@ const guardarEnviar = document.querySelector("#guardar-enviar");
 const resumen = document.querySelector("#resumen");
 const usarUbicacion = document.querySelector("#usar-ubicacion");
 const cerrarBoton = document.querySelector("#cerrar");
-const cerrarExito = document.querySelector("#cerrar-exito");
 
 let paso = 1;
 let municipios = [];
@@ -57,7 +57,7 @@ let categorias = [];
 const nativo = mainButtonDisponible();
 
 cerrarBoton.addEventListener("click", cerrar);
-cerrarExito.addEventListener("click", cerrar);
+if (enTelegram()) cerrarBoton.classList.add("oculto");
 configurarBotonAtras(() => {
   if (paso > 1) {
     paso -= 1;

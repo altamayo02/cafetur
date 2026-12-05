@@ -2,6 +2,7 @@ import {
   cerrar,
   configurarBotonAtras,
   crearElemento,
+  enTelegram,
   iniciarTelegram,
   mostrarError,
   parametro,
@@ -29,6 +30,7 @@ let imagenes = [];
 let indice = 0;
 
 cerrarBoton.addEventListener("click", cerrar);
+if (enTelegram()) cerrarBoton.classList.add("oculto");
 configurarBotonAtras(cerrar);
 
 const identificador = Number(parametro("id"));

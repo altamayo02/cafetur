@@ -148,6 +148,9 @@ def test_mapa_solo_ofrece_enlace_externo_de_respaldo(cliente_miniapp: TestClient
     assert html.count("colaboradores de") == 1
     assert html.count("openstreetmap.org/copyright") == 1
     assert '<p class="pie">' not in html
+    assert 'id="direccion"' not in html
+    assert 'id="cerrar-abajo"' not in html
+    assert ">Cerrar<" not in html
 
 
 def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
@@ -161,3 +164,7 @@ def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
         respuesta = cliente_miniapp.get(ruta)
         assert respuesta.status_code == 200, f"{ruta}: {respuesta.status_code}"
         assert texto in respuesta.text
+
+    formulario = cliente_miniapp.get("/mini/formulario.html").text
+    assert 'id="cerrar-exito"' not in formulario
+    assert ">Cerrar<" not in formulario

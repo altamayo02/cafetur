@@ -16,6 +16,10 @@ export function iniciarTelegram() {
   }
 }
 
+export function enTelegram() {
+  return Boolean(tg?.initData);
+}
+
 export function configurarBotonAtras(accion) {
   try {
     tg?.BackButton?.show();
