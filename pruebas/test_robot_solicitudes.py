@@ -389,6 +389,40 @@ async def test_autoaceptacion_y_moderacion_desde_el_robot(tmp_path: Path) -> Non
         await motor.dispose()
 
 
+async def test_compuerta_bloquea_comandos_y_botones_de_otro_rol(tmp_path: Path) -> None:
+    (
+        motor,
+        _,
+        robot,
+        despachador,
+        sesion_falsa,
+        _,
+        _,
+    ) = await _preparar(tmp_path)
+    administrador = _usuario(ADMINISTRADOR, "Administrador")
+    roles.fijar_rol_visible(ADMINISTRADOR, "visitante")
+
+    try:
+        await despachador.feed_update(robot, _mensaje(1, administrador, "/moderar"))
+        assert any(
+            "Cambia al rol administrador" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+
+        await despachador.feed_update(robot, _callback(2, administrador, "sol:tomar:1"))
+        assert any("Cambia al rol prestador" in (alerta or "") for alerta in sesion_falsa.alertas)
+
+        await despachador.feed_update(robot, _mensaje(3, administrador, "/ayuda"))
+        assert any(
+            "tus solicitudes enviadas" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+    finally:
+        roles.limpiar_roles_visibles()
+        await robot.session.close()
+        await motor.dispose()
+
+
 async def test_admin_cambia_rol_visible(tmp_path: Path) -> None:
     (
         motor,

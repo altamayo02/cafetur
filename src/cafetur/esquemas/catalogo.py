@@ -42,6 +42,7 @@ class PublicacionResumen(BaseModel):
 
 
 class PublicacionDetalle(PublicacionResumen):
+    prestador_id: int | None = None
     direccion: str | None = None
     latitud: float | None = None
     longitud: float | None = None

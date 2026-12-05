@@ -17,6 +17,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 
+from cafetur.configuracion import obtener_configuracion
 from cafetur.esquemas.solicitudes import SolicitudEntrada
 from cafetur.modelos import (
     Atractivo,
@@ -304,6 +305,97 @@ def test_crear_solicitud_informacion_con_radicado(
             assert len(avisos_prestador) == 1
             assert solicitud.radicado in avisos_prestador[0].texto
             assert avisos_prestador[0].solicitud_id == solicitud.identificador
+
+    asyncio.run(caso())
+
+
+def test_publicacion_sin_prestador_no_admite_solicitudes(
+    fabrica: async_sessionmaker[AsyncSession],
+    escenario: dict[str, int],
+) -> None:
+    async def caso() -> None:
+        async with fabrica() as sesion:
+            _, _, _, visitante, _ = await _actores(sesion)
+            with pytest.raises(solicitudes.ErrorValidacionSolicitud) as error:
+                await solicitudes.crear_solicitud(
+                    sesion, visitante, _entrada(escenario["pub_admin"])
+                )
+            assert "prestador asignado" in str(error.value)
+
+    asyncio.run(caso())
+
+
+def test_autosolicitud_solo_en_desarrollo(
+    fabrica: async_sessionmaker[AsyncSession],
+    escenario: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def caso() -> None:
+        async with fabrica() as sesion:
+            _, _, normal, _, _ = await _actores(sesion)
+            propia = await solicitudes.crear_solicitud(
+                sesion, normal, _entrada(escenario["pub_normal"])
+            )
+            assert propia.estado == "recibida"
+
+            monkeypatch.setenv("CAFETUR_ENTORNO", "produccion")
+            obtener_configuracion.cache_clear()
+            try:
+                with pytest.raises(solicitudes.ErrorConflictoSolicitud):
+                    await solicitudes.crear_solicitud(
+                        sesion,
+                        normal,
+                        _entrada(
+                            escenario["pub_normal"],
+                            tipo="reserva",
+                            fecha_deseada=FECHA_VALIDA,
+                            cantidad_personas=2,
+                        ),
+                        ahora=AHORA,
+                    )
+            finally:
+                obtener_configuracion.cache_clear()
+
+    asyncio.run(caso())
+
+
+def test_avisos_respetan_el_rol_simulado(
+    fabrica: async_sessionmaker[AsyncSession],
+    escenario: dict[str, int],
+) -> None:
+    async def caso() -> None:
+        async with fabrica() as sesion:
+            _, _, normal, _, _ = await _actores(sesion)
+            await solicitudes.crear_solicitud(sesion, normal, _entrada(escenario["pub_normal"]))
+            await sesion.commit()
+
+            assert await avisos.pendientes(sesion, roles_por_telegram={NORMAL: "visitante"}) == []
+            assert await avisos.pendientes(sesion, omitir_telegram_id=NORMAL) == []
+            visibles_prestador = await avisos.pendientes(
+                sesion, roles_por_telegram={NORMAL: "prestador"}
+            )
+            assert len(visibles_prestador) == 1
+            assert visibles_prestador[0].rol_destino == "prestador"
+
+            entregados: list[tuple[int, str]] = []
+
+            async def entregar(destinatario: int, texto: str) -> bool:
+                entregados.append((destinatario, texto))
+                return True
+
+            assert await avisos.despachar_pendientes(
+                sesion,
+                entregar,
+                roles_por_telegram={NORMAL: "visitante"},
+            ) == (0, 0)
+            assert entregados == []
+            assert await avisos.despachar_pendientes(
+                sesion,
+                entregar,
+                roles_por_telegram={NORMAL: "prestador"},
+            ) == (1, 0)
+            assert entregados[0][0] == NORMAL
+            await sesion.commit()
 
     asyncio.run(caso())
 

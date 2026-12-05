@@ -207,6 +207,7 @@ async def obtener_publicacion(
     resumen = _resumen(publicacion, publicacion.municipio.nombre)
     return PublicacionDetalle(
         **resumen.model_dump(),
+        prestador_id=publicacion.prestador_id,
         direccion=publicacion.direccion,
         latitud=float(publicacion.latitud) if publicacion.latitud is not None else None,
         longitud=float(publicacion.longitud) if publicacion.longitud is not None else None,

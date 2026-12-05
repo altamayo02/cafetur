@@ -198,7 +198,10 @@ stateDiagram-v2
 - **Bandeja de salida (DA-06):** cada aviso se guarda en `aviso_salida` dentro de la misma transacción que el cambio de estado. El trabajador los entrega por Telegram, reintenta hasta cinco veces y conserva el error para diagnóstico.
 - **Trazabilidad:** cada transición de solicitud genera una fila en `historial_estado` con estado anterior, nuevo, responsable y motivo cuando aplique.
 - **Rutas:** `POST /api/v1/solicitudes`, `GET /api/v1/solicitudes/mias`, `/bandeja`, `/todas` y `/resumen`, además de `/{id}` y las acciones `cancelar`, `tomar`, `responder`, `responder-informacion` y `moderar`. La consulta `/todas` admite filtros por estado, municipio, publicación y rango de fechas.
-- **Rol visible del robot:** en desarrollo, `CAFETUR_ROL_VISIBLE` fija el rol inicial del administrador y `/rol` lo cambia en caliente. El menú y los comandos se construyen con ese rol, pero los permisos reales y las notificaciones siguen usando el rol de la base de datos.
+- **Rol simulado del robot (desarrollo):** `CAFETUR_ROL_VISIBLE` fija el rol inicial del administrador y `/rol` lo cambia en caliente. Una compuerta de aiogram bloquea los comandos, botones y callbacks que pertenecen a otro rol antes de llegar al manejador. El estado conversacional se limpia al cambiar de rol.
+- **Avisos por rol (desarrollo):** cada aviso guarda `rol_destino`. El trabajador deja pendientes los avisos del administrador y el robot entrega solo los que coinciden con su rol simulado; al cambiar de rol se entregan los pendientes. En producción se entregan todos.
+- **Solicitudes y prestador:** solo las publicaciones con `prestador_id` admiten solicitudes. El robot oculta los botones y el servicio rechaza la creación como defensa de la API.
+- **Autosolicitudes (desarrollo):** en `entorno=desarrollo` el prestador puede solicitar su propia publicación para probar el ciclo completo; la confirmación incluye una advertencia `[DEV]`. En producción se bloquea.
 
 ## 12. Despliegue
 

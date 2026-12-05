@@ -262,11 +262,15 @@ async def _validar_entrada(
     publicacion = await _cargar_publicacion(sesion, datos.publicacion_id)
     if publicacion is None or publicacion.estado != "publicado":
         raise ErrorValidacionSolicitud("La publicación no está disponible para solicitudes.")
+    if publicacion.prestador_id is None:
+        raise ErrorValidacionSolicitud(
+            "Esta publicación aún no tiene prestador asignado y no admite solicitudes."
+        )
     prestador = _prestador_de(actor)
     if (
         prestador is not None
-        and publicacion.prestador_id is not None
         and publicacion.prestador_id == prestador.identificador
+        and not obtener_configuracion().es_desarrollo
     ):
         raise ErrorConflictoSolicitud("No puedes enviar una solicitud a tu propia publicación.")
 
@@ -376,6 +380,19 @@ def texto_creacion_visitante(solicitud: Solicitud) -> str:
         )
     else:
         lineas.append("El prestador revisará tu solicitud y te avisaremos por aquí.")
+    prestador = solicitud.publicacion.prestador
+    if (
+        obtener_configuracion().es_desarrollo
+        and prestador is not None
+        and prestador.usuario_id == solicitud.usuario_id
+    ):
+        lineas.extend(
+            [
+                "",
+                "[DEV] Estás solicitando tu propia publicación. Podrás atenderla "
+                "al cambiar al rol Prestador con /rol prestador.",
+            ]
+        )
     return "\n".join(lineas)
 
 
@@ -387,18 +404,6 @@ def _texto_nueva_prestador(solicitud: Solicitud) -> str:
             *_lineas_solicitud(solicitud, incluir_visitante=True),
             "",
             "Abre /bandeja para atenderla.",
-        ]
-    )
-
-
-def _texto_nueva_admin(solicitud: Solicitud) -> str:
-    return "\n".join(
-        [
-            "🛡️ <b>Nueva solicitud sin prestador asignado</b>",
-            "",
-            *_lineas_solicitud(solicitud, incluir_visitante=True),
-            "",
-            "Consulta /solicitudes para ver todas.",
         ]
     )
 
@@ -420,6 +425,7 @@ async def _notificar_moderacion(sesion: AsyncSession, solicitud: Solicitud) -> N
             usuario_id=administrador.identificador,
             texto=texto,
             solicitud=solicitud,
+            rol_destino="administrador",
         )
 
 
@@ -427,9 +433,10 @@ async def _notificar_creacion(
     sesion: AsyncSession,
     solicitud: Solicitud,
 ) -> None:
-    """Avisa al prestador o, si no existe, a los administradores.
+    """Avisa al prestador de la publicación.
 
-    El visitante ya recibe el radicado en la respuesta de la interfaz.
+    El visitante ya recibe el radicado en la respuesta de la interfaz. Las
+    publicaciones sin prestador no admiten solicitudes.
     """
     prestador = solicitud.publicacion.prestador
     if prestador is not None and prestador.usuario is not None:
@@ -438,14 +445,7 @@ async def _notificar_creacion(
             usuario_id=prestador.usuario.identificador,
             texto=_texto_nueva_prestador(solicitud),
             solicitud=solicitud,
-        )
-        return
-    for administrador in await _administradores(sesion):
-        avisos.encolar(
-            sesion,
-            usuario_id=administrador.identificador,
-            texto=_texto_nueva_admin(solicitud),
-            solicitud=solicitud,
+            rol_destino="prestador",
         )
 
 
@@ -566,6 +566,7 @@ async def tomar_solicitud(
             "El prestador la está revisando."
         ),
         solicitud=solicitud,
+        rol_destino="visitante",
     )
     await sesion.flush()
     return await _cargar(sesion, identificador) or solicitud
@@ -603,6 +604,7 @@ async def responder_solicitud(
             "El prestador se pondrá en contacto contigo."
         ),
         solicitud=solicitud,
+        rol_destino="visitante",
     )
     await sesion.flush()
     return await _cargar(sesion, identificador) or solicitud
@@ -639,6 +641,7 @@ async def rechazar_solicitud(
             "Puedes buscar otras opciones en el catálogo."
         ),
         solicitud=solicitud,
+        rol_destino="visitante",
     )
     await sesion.flush()
     return await _cargar(sesion, identificador) or solicitud
@@ -693,6 +696,7 @@ async def responder_informacion(
             f"{html.escape(limpia)}"
         ),
         solicitud=solicitud,
+        rol_destino="visitante",
     )
     await sesion.flush()
     return await _cargar(sesion, identificador) or solicitud
@@ -733,6 +737,7 @@ async def cancelar_solicitud(
                 f"Publicación: <b>{_nombre(solicitud.publicacion.nombre)}</b>"
             ),
             solicitud=solicitud,
+            rol_destino="prestador",
         )
     await sesion.flush()
     return await _cargar(sesion, identificador) or solicitud
@@ -781,6 +786,7 @@ async def moderar_solicitud(
         usuario_id=solicitud.usuario_id,
         texto=texto_visitante,
         solicitud=solicitud,
+        rol_destino="visitante",
     )
     prestador = solicitud.publicacion.prestador
     if prestador is not None and prestador.usuario is not None:
@@ -795,6 +801,7 @@ async def moderar_solicitud(
                 + f"Resultado: {ETIQUETAS_ESTADO[nuevo]}"
             ),
             solicitud=solicitud,
+            rol_destino="prestador",
         )
     await sesion.flush()
     return await _cargar(sesion, identificador) or solicitud
@@ -831,6 +838,7 @@ async def marcar_vencidas(
                 "El prestador no respondió antes del plazo de 48 horas."
             ),
             solicitud=solicitud,
+            rol_destino="visitante",
         )
         prestador = solicitud.publicacion.prestador
         if prestador is not None and prestador.usuario is not None:
@@ -844,6 +852,7 @@ async def marcar_vencidas(
                     "No se respondió antes del plazo de 48 horas."
                 ),
                 solicitud=solicitud,
+                rol_destino="prestador",
             )
     if solicitudes:
         await sesion.flush()

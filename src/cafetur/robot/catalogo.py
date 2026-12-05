@@ -201,23 +201,25 @@ def _vista_publicacion(
             etiqueta = ETIQUETAS_CONTACTO.get(contacto.tipo, contacto.tipo)
             lineas.append(f"{etiqueta}: {_texto(contacto.valor, 200)}")
 
-    botones = [
-        [
-            InlineKeyboardButton(
-                text="✉️ Pedir información",
-                callback_data=f"sol:info:{publicacion.identificador}",
-            )
-        ]
-    ]
-    if publicacion.tipo in ("establecimiento", "ruta", "evento"):
+    botones: list[list[InlineKeyboardButton]] = []
+    if publicacion.prestador_id is not None:
         botones.append(
             [
                 InlineKeyboardButton(
-                    text="📅 Reservar",
-                    callback_data=f"sol:reserva:{publicacion.identificador}",
+                    text="✉️ Pedir información",
+                    callback_data=f"sol:info:{publicacion.identificador}",
                 )
             ]
         )
+        if publicacion.tipo in ("establecimiento", "ruta", "evento"):
+            botones.append(
+                [
+                    InlineKeyboardButton(
+                        text="📅 Reservar",
+                        callback_data=f"sol:reserva:{publicacion.identificador}",
+                    )
+                ]
+            )
     botones.append(
         _boton_volver(
             f"municipio:{publicacion.municipio_id}",

@@ -4,6 +4,7 @@ import html
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
+from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
@@ -18,7 +19,7 @@ from ..modelos import Usuario
 from ..servicios import identidad
 from ..servicios import publicaciones as servicio_publicaciones
 from ..servicios import solicitudes as servicio_solicitudes
-from . import roles
+from . import entrega, roles
 from .comandos import sincronizar_comandos
 
 FabricaSesiones = async_sessionmaker[AsyncSession]
@@ -392,7 +393,7 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
         await mensaje.answer(texto_selector_rol(actual), reply_markup=teclado_roles(actual))
 
     @router.callback_query(F.data.startswith("rol:"))
-    async def callback_rol(callback: CallbackQuery) -> None:
+    async def callback_rol(callback: CallbackQuery, state: FSMContext) -> None:
         mensaje = _destino(callback)
         valor = (callback.data or "").removeprefix("rol:")
         if mensaje is None or valor not in roles.ROLES_VISIBLES:
@@ -409,6 +410,7 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
                 return
             roles.fijar_rol_visible(callback.from_user.id, valor)
             nuevo = roles.rol_visible(config, actor)
+        await state.clear()
         await callback.answer(f"Rol visible: {ETIQUETAS_ROL[nuevo]}")
         if callback.bot is not None:
             await sincronizar_comandos(
@@ -417,6 +419,7 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
                 nuevo,
                 incluir_rol=True,
             )
+            await entrega.despachar_avisos(callback.bot, config, fabrica_sesiones)
         await mensaje.answer(f"Ahora estás actuando como <b>{ETIQUETAS_ROL[nuevo]}</b>.")
         await _mostrar_menu(mensaje, callback.from_user)
 

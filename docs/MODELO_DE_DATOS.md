@@ -142,6 +142,7 @@ erDiagram
         entero usuario_id FK
         entero solicitud_id FK
         texto texto
+        texto rol_destino
         texto estado
         entero intentos
         texto error
@@ -183,6 +184,7 @@ erDiagram
 | `SOLICITUD.estado` | `recibida`, `en_revision`, `respondida`, `aceptada`, `aceptada_auto`, `rechazada`, `cancelada`, `anulada`, `vencida` |
 | `CONTACTO.tipo` | `telefono`, `correo`, `sitio_web`, `red_social` |
 | `AVISO_SALIDA.estado` | `pendiente`, `enviado`, `fallido` |
+| `AVISO_SALIDA.rol_destino` | `visitante`, `prestador`, `administrador` o nulo |
 
 ## 5. Restricciones de unicidad
 
@@ -224,6 +226,7 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 - `SOLICITUD.respuesta` es obligatoria cuando una solicitud de información pasa a `respondida` y queda vacía en las reservas.
 - Una fila de `HISTORIAL_ESTADO` referencia exactamente una publicación o una solicitud.
 - Los avisos de `AVISO_SALIDA` se crean en la misma transacción del cambio de estado; se reintentan hasta cinco veces y luego quedan `fallido`.
+- En desarrollo, los avisos dirigidos al administrador se entregan solo cuando su rol simulado coincide con `rol_destino`; mientras tanto quedan `pendiente`.
 - `PRESTADOR.confianza` solo lo modifica el administrador.
 - Un `PRESTADOR` rechazado debe registrar `motivo_rechazo`; al reenviar la solicitud se limpia el motivo.
 - Un `PRESTADOR` aprobado no puede volver a solicitar cuenta; sus datos se editan desde su perfil.

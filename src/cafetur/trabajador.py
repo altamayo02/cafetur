@@ -28,6 +28,7 @@ async def procesar_una_vez(
     fabrica_sesiones: FabricaSesiones,
     limite: int = 50,
     ahora: datetime | None = None,
+    omitir_telegram_id: int | None = None,
 ) -> tuple[int, int, int]:
     """Marca vencimientos y entrega avisos pendientes.
 
@@ -40,7 +41,12 @@ async def procesar_una_vez(
 
     async with fabrica_sesiones() as sesion:
         vencidas = await solicitudes.marcar_vencidas(sesion, ahora)
-        enviados, fallidos = await avisos.despachar_pendientes(sesion, enviar, limite)
+        enviados, fallidos = await avisos.despachar_pendientes(
+            sesion,
+            enviar,
+            limite,
+            omitir_telegram_id=omitir_telegram_id,
+        )
         await sesion.commit()
     return len(vencidas), enviados, fallidos
 
@@ -49,11 +55,16 @@ async def ejecutar_bucle(
     bot: Bot,
     fabrica_sesiones: FabricaSesiones,
     intervalo: int = INTERVALO_SEGUNDOS,
+    omitir_telegram_id: int | None = None,
 ) -> None:
     """Procesa vencimientos y avisos cada cierto intervalo."""
     while True:
         try:
-            vencidas, enviados, fallidos = await procesar_una_vez(bot, fabrica_sesiones)
+            vencidas, enviados, fallidos = await procesar_una_vez(
+                bot,
+                fabrica_sesiones,
+                omitir_telegram_id=omitir_telegram_id,
+            )
             if vencidas or enviados or fallidos:
                 registro.info(
                     "Trabajador: %s vencidas, %s avisos enviados, %s fallidos",
@@ -85,8 +96,9 @@ async def _ejecutar(config: Configuracion) -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
     registro.info("Trabajador iniciado")
+    omitir = config.identificador_administrador if config.es_desarrollo else None
     try:
-        await ejecutar_bucle(robot, fabrica_sesiones)
+        await ejecutar_bucle(robot, fabrica_sesiones, omitir_telegram_id=omitir)
     finally:
         await robot.session.close()
         await motor.dispose()

@@ -134,7 +134,7 @@ El flujo de prestador valida el nombre del negocio (único por municipio, normal
 
 El flujo de publicaciones propias permite al prestador aprobado crear borradores, editarlos, cargar hasta 8 imágenes y enviarlos a revisión. El administrador recibe un aviso, revisa la ficha y puede aprobar, rechazar con motivo o archivar; el prestador recibe el resultado por el robot. Cada transición queda registrada en el historial de estados.
 
-Las fichas publicadas ofrecen **Pedir información** y, en establecimientos, rutas y eventos, **Reservar**. La solicitud de información se responde con un texto que el visitante recibe por el robot; no se autoacepta ni vence. La reserva pide fecha, cantidad de personas y observaciones; debe solicitarse con al menos 48 horas de anticipación, calculadas sobre el final del día en `CAFETUR_ZONA_HORARIA` (por defecto `America/Bogota`). El sistema entrega un radicado `CAF-AAAA-NNNNNN`. El prestador recibe el aviso, puede tomar la reserva y aceptarla o rechazarla con motivo. Si el prestador es de confianza, la reserva queda autoaceptada y sujeta a moderación del administrador. El visitante puede cancelar mientras esté recibida o en revisión. Los avisos se guardan en una bandeja de salida y el trabajador los reintenta si Telegram falla.
+Las fichas publicadas con prestador asignado ofrecen **Pedir información** y, en establecimientos, rutas y eventos, **Reservar**. Las publicaciones sin prestador quedan solo como catálogo informativo. La solicitud de información se responde con un texto que el visitante recibe por el robot; no se autoacepta ni vence. La reserva pide fecha, cantidad de personas y observaciones; debe solicitarse con al menos 48 horas de anticipación, calculadas sobre el final del día en `CAFETUR_ZONA_HORARIA` (por defecto `America/Bogota`). El sistema entrega un radicado `CAF-AAAA-NNNNNN`. El prestador recibe el aviso, puede tomar la reserva y aceptarla o rechazarla con motivo. Si el prestador es de confianza, la reserva queda autoaceptada y sujeta a moderación del administrador. El administrador no atiende reservas normales: solo modera las autoaceptadas y consulta todas. El visitante puede cancelar mientras esté recibida o en revisión. Los avisos se guardan en una bandeja de salida y el trabajador los reintenta si Telegram falla.
 
 ### Rol visible en desarrollo
 
@@ -144,11 +144,17 @@ Para validar los tres flujos con un mismo Telegram sin mezclar menús, define en
 CAFETUR_ROL_VISIBLE=visitante
 ```
 
-Valores: `visitante`, `prestador`, `administrador` o vacío. Solo aplica al identificador de `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`. En desarrollo también puedes cambiarlo en caliente con `/rol`; el rol visible afecta el menú y los comandos del robot, pero no los permisos reales de la base de datos.
+Valores: `visitante`, `prestador`, `administrador` o vacío. Solo aplica al identificador de `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`. En desarrollo también puedes cambiarlo en caliente con `/rol`; el rol afecta el menú, los comandos, los botones y los avisos entrantes. Los permisos reales de la base de datos no cambian.
 
 - En modo visitante ves Destinos, Agenda y Mis solicitudes.
 - En modo prestador ves Destinos, Agenda, Mis publicaciones y Bandeja.
 - En modo administrador ves Destinos, Agenda y las bandejas administrativas.
+- Los avisos dirigidos a un rol se dejan pendientes hasta que cambies a ese rol.
+- En desarrollo, el prestador puede solicitar su propia publicación para probar el ciclo completo; la confirmación muestra una advertencia `[DEV]`. En producción esta autosolicitud se bloquea.
+
+### Nota de desarrollo: municipios
+
+El municipio del perfil del prestador y el municipio de cada publicación son independientes. La lista de destinos se construye con **publicaciones publicadas**, no con los perfiles de prestador. Si un municipio no tiene publicaciones publicadas, no aparece en Destinos aunque exista un negocio registrado allí.
 
 ### Webhook para producción
 
@@ -173,7 +179,7 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 94 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida y separación de roles.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 99 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles y autosolicitudes de desarrollo.
 
 ## Contenedores
 

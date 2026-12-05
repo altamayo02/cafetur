@@ -113,6 +113,7 @@ stateDiagram-v2
 
 - La respuesta se guarda en la solicitud y se envía al visitante por Telegram.
 - Una solicitud de información no se autoacepta ni vence.
+- Solo las publicaciones con prestador asignado admiten solicitudes.
 
 **Solicitud de reserva**
 
@@ -198,13 +199,13 @@ stateDiagram-v2
 ### Épica D — Solicitudes
 
 **HU-D1 · Solicitud de información**
-- **Dado** un registro publicado, **cuando** envío una solicitud, **entonces** se guarda con mi identificador de Telegram, el registro de destino, el mensaje y la fecha.
+- **Dado** un registro publicado con prestador asignado, **cuando** envío una solicitud, **entonces** se guarda con mi identificador de Telegram, el registro de destino, el mensaje y la fecha.
 - El prestador y/o el administrador reciben notificación.
 - El prestador responde con un texto que se guarda y se envía al visitante.
 - Envíos repetidos dentro de una ventana corta se agrupan o se rechazan.
 
 **HU-D2 · Solicitud de reserva**
-- **Dado** un registro que admite reservas, **cuando** envío una solicitud, **entonces** indico fecha deseada, cantidad de personas y observaciones; la solicitud se crea en estado `Recibida`.
+- **Dado** un registro publicado con prestador asignado que admite reservas, **cuando** envío una solicitud, **entonces** indico fecha deseada, cantidad de personas y observaciones; la solicitud se crea en estado `Recibida`.
 - El sistema valida que la fecha deje al menos 48 horas de anticipación y que la cantidad sea mayor que cero.
 - Recibo un número de radicado visible.
 - La solicitud se remite al prestador para su confirmación; no se cobra ni se garantiza cupo.

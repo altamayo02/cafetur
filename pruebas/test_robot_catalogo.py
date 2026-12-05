@@ -24,6 +24,7 @@ def _publicacion(**cambios) -> PublicacionDetalle:
         "descripcion": "Recorrido por fincas cafeteras.",
         "municipio_id": 3,
         "municipio": "Manizales",
+        "prestador_id": 5,
         "categoria": "Rutas y experiencias",
         "imagen_principal": None,
         "direccion": "Vía al Magdalena",
@@ -52,6 +53,15 @@ def test_vista_publicacion_incluye_detalle_mapa_y_contacto():
     acciones = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
     assert "sol:info:7" in acciones
     assert "sol:reserva:7" in acciones
+    assert "municipio:3" in acciones
+
+
+def test_vista_publicacion_sin_prestador_no_ofrece_solicitudes():
+    _, teclado = _vista_publicacion(_publicacion(prestador_id=None))
+
+    acciones = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
+    assert "sol:info:7" not in acciones
+    assert "sol:reserva:7" not in acciones
     assert "municipio:3" in acciones
 
 

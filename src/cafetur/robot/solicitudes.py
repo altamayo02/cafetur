@@ -24,9 +24,8 @@ from ..configuracion import Configuracion
 from ..esquemas.solicitudes import SolicitudEntrada
 from ..modelos import Solicitud, Usuario
 from ..permisos import PermisoDenegado
-from ..servicios import avisos, identidad, solicitudes
-from . import roles
-from .avisos import enviar_aviso
+from ..servicios import identidad, solicitudes
+from . import entrega, roles
 
 registro = logging.getLogger(__name__)
 
@@ -321,14 +320,8 @@ def crear_router_solicitudes(
         )
 
     async def _despachar(bot) -> None:
-        """Entrega los avisos encolados por la última acción."""
-
-        async def enviar(destinatario: int, texto: str) -> bool:
-            return await enviar_aviso(bot, destinatario, texto)
-
-        async with fabrica_sesiones() as sesion:
-            await avisos.despachar_pendientes(sesion, enviar)
-            await sesion.commit()
+        """Entrega los avisos aplicables al rol simulado actual."""
+        await entrega.despachar_avisos(bot, config, fabrica_sesiones)
 
     def _aviso_rol(esperado: str) -> str:
         return f"Cambia al rol {esperado} con /rol para realizar esta acción."

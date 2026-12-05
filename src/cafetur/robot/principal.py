@@ -13,6 +13,7 @@ from ..configuracion import Configuracion, obtener_configuracion
 from ..registro import configurar_registro
 from .catalogo import crear_router_catalogo
 from .comandos import identificadores_prestadores, publicar_comandos
+from .compuertas import CompuertaRol
 from .manejadores import crear_router_principal
 from .prestadores import crear_router_prestadores
 from .publicaciones import crear_router_publicaciones
@@ -36,6 +37,10 @@ def crear_robot(
     despachador.include_router(crear_router_publicaciones(config, fabrica_sesiones))
     despachador.include_router(crear_router_solicitudes(config, fabrica_sesiones))
     despachador.include_router(crear_router_catalogo(config, fabrica_sesiones))
+
+    compuerta = CompuertaRol(config)
+    despachador.message.outer_middleware(compuerta)
+    despachador.callback_query.outer_middleware(compuerta)
     return robot, despachador
 
 

@@ -34,6 +34,7 @@ class AvisoSalida(ModeloConFechas, Base):
         nullable=True,
     )
     texto: Mapped[str] = mapped_column(Text(), nullable=False)
+    rol_destino: Mapped[str | None] = mapped_column(String(20), nullable=True)
     estado: Mapped[str] = mapped_column(String(20), nullable=False, default="pendiente")
     intentos: Mapped[int] = mapped_column(Integer(), nullable=False, default=0)
     error: Mapped[str | None] = mapped_column(String(300), nullable=True)
