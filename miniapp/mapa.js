@@ -18,6 +18,8 @@ const cargando = document.querySelector("#cargando");
 const contenido = document.querySelector("#contenido");
 const mapaElemento = document.querySelector("#mapa");
 const direccion = document.querySelector("#direccion");
+const respaldo = document.querySelector("#respaldo");
+const respaldoTexto = document.querySelector("#respaldo-texto");
 const externo = document.querySelector("#externo");
 const cerrarBoton = document.querySelector("#cerrar");
 const cerrarAbajo = document.querySelector("#cerrar-abajo");
@@ -54,10 +56,8 @@ async function cargar(publicacionId) {
       !(latitud === 0 && longitud === 0);
 
     if (!tieneUbicacion) {
-      mostrarError(
-        error,
-        "Esta publicación no tiene coordenadas. Puedes buscar su ubicación en OpenStreetMap."
-      );
+      respaldoTexto.textContent =
+        "Esta publicación no tiene coordenadas. Puedes buscarla en OpenStreetMap.";
       externo.href = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
         [publicacion.nombre, publicacion.municipio, publicacion.direccion]
           .filter(Boolean)
@@ -65,6 +65,7 @@ async function cargar(publicacionId) {
       )}`;
       contenido.classList.remove("oculto");
       mapaElemento.classList.add("oculto");
+      respaldo.classList.remove("oculto");
       return;
     }
 
@@ -72,13 +73,14 @@ async function cargar(publicacionId) {
     contenido.classList.remove("oculto");
 
     if (typeof L === "undefined") {
-      mostrarError(
-        error,
-        "No se pudo cargar el mapa interactivo. Usa el enlace a OpenStreetMap."
-      );
+      respaldoTexto.textContent =
+        "No se pudo cargar el mapa interactivo. Puedes abrirlo en OpenStreetMap.";
       mapaElemento.classList.add("oculto");
+      respaldo.classList.remove("oculto");
       return;
     }
+
+    respaldo.classList.add("oculto");
 
     const mapa = L.map(mapaElemento, {
       center: [latitud, longitud],

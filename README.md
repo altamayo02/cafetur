@@ -198,7 +198,7 @@ CAFETUR_PERMITIR_INIT_DATA_DEV=false
 
 La ruta `/api/v1/dev/init-data` solo existe en desarrollo, está pensada para el navegador y responde 404 cuando se desactiva o en producción. La Mini App nativa usa el `initData` real de Telegram.
 
-El mapa usa los mosaicos públicos de OpenStreetMap. La atribución «© colaboradores de OpenStreetMap» y la licencia ODbL están visibles en la página. Si el tráfico crece, se debe autoalojar o contratar un proveedor de mosaicos.
+El mapa usa los mosaicos públicos de OpenStreetMap. La atribución «© colaboradores de OpenStreetMap» y la licencia ODbL están visibles en la página. En el caso normal no hay un botón para abrir OpenStreetMap: solo se ofrece un enlace de respaldo si la publicación no tiene coordenadas o si el mapa interactivo no puede cargarse. Si el tráfico crece, se debe autoalojar o contratar un proveedor de mosaicos.
 
 ### Webhook para producción
 
@@ -223,7 +223,7 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 110 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y validación de sus URLs.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 111 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y validación de sus URLs.
 
 ## Contenedores
 

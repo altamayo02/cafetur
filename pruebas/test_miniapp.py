@@ -140,6 +140,13 @@ def test_municipios_activos_incluye_sin_publicaciones(
     assert cliente_miniapp.get("/api/v1/municipios").json() == []
 
 
+def test_mapa_solo_ofrece_enlace_externo_de_respaldo(cliente_miniapp: TestClient) -> None:
+    html = cliente_miniapp.get("/mini/mapa.html").text
+    assert "Abrir en OpenStreetMap" not in html
+    assert 'id="respaldo"' in html
+    assert "Buscar en OpenStreetMap" in html
+
+
 def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
     paginas = {
         "/mini/": "Galería, mapa y formulario",
