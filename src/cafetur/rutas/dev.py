@@ -24,6 +24,7 @@ async def init_data_demo(request: Request) -> InitDataDemo:
     config = request.app.state.configuracion
     if (
         not config.es_desarrollo
+        or not config.permitir_init_data_dev
         or not config.token_telegram_configurado
         or not config.identificador_administrador
     ):

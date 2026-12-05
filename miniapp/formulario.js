@@ -1,13 +1,17 @@
 import {
   cerrar,
+  configurarAccionPrincipal,
+  configurarBotonAtras,
   crearElemento,
   fechaLegible,
   iniciarTelegram,
   limpiarError,
+  mainButtonDisponible,
+  mostrarBotonPrincipal,
   mostrarError,
   obtenerInitData,
+  ocultarBotonPrincipal,
   pedirJson,
-  tg,
 } from "./comun.js";
 
 iniciarTelegram();
@@ -50,15 +54,18 @@ const cerrarExito = document.querySelector("#cerrar-exito");
 let paso = 1;
 let municipios = [];
 let categorias = [];
+const nativo = mainButtonDisponible();
 
 cerrarBoton.addEventListener("click", cerrar);
 cerrarExito.addEventListener("click", cerrar);
-try {
-  tg?.BackButton?.show();
-  tg?.BackButton?.onClick(cerrar);
-} catch {
-  // Sin botón nativo de regreso.
-}
+configurarBotonAtras(() => {
+  if (paso > 1) {
+    paso -= 1;
+    actualizarPaso();
+  } else {
+    cerrar();
+  }
+});
 
 formulario.addEventListener("submit", (evento) => evento.preventDefault());
 document.querySelectorAll('input[name="tipo"]').forEach((radio) => {
@@ -75,18 +82,7 @@ anterior.addEventListener("click", () => {
     actualizarPaso();
   }
 });
-siguiente.addEventListener("click", () => {
-  const problema = validarPaso(paso);
-  if (problema) {
-    mostrarError(error, problema);
-    return;
-  }
-  limpiarError(error);
-  if (paso < 6) {
-    paso += 1;
-    actualizarPaso();
-  }
-});
+siguiente.addEventListener("click", avanzar);
 guardar.addEventListener("click", () => enviar(false));
 guardarEnviar.addEventListener("click", () => enviar(true));
 usarUbicacion.addEventListener("click", usarMiUbicacion);
@@ -155,16 +151,44 @@ function actualizarSeccionesTipo() {
   });
 }
 
+function avanzar() {
+  const problema = validarPaso(paso);
+  if (problema) {
+    mostrarError(error, problema);
+    return;
+  }
+  limpiarError(error);
+  if (paso < 6) {
+    paso += 1;
+    actualizarPaso();
+  }
+}
+
 function actualizarPaso() {
   document.querySelectorAll("[data-paso]").forEach((seccion) => {
     seccion.classList.toggle("oculto", Number(seccion.dataset.paso) !== paso);
   });
   barra.style.width = `${(paso / 6) * 100}%`;
   progresoTexto.textContent = `Paso ${paso} de 6`;
-  anterior.classList.toggle("oculto", paso === 1);
-  siguiente.classList.toggle("oculto", paso === 6);
-  guardar.classList.toggle("oculto", paso !== 6);
-  guardarEnviar.classList.toggle("oculto", paso !== 6);
+  if (nativo) {
+    anterior.classList.add("oculto");
+    siguiente.classList.add("oculto");
+    guardarEnviar.classList.add("oculto");
+    guardar.classList.toggle("oculto", paso !== 6);
+    configurarAccionPrincipal(() => {
+      if (paso === 6) {
+        enviar(true);
+      } else {
+        avanzar();
+      }
+    });
+    mostrarBotonPrincipal(paso === 6 ? "Guardar y enviar" : "Siguiente →");
+  } else {
+    anterior.classList.toggle("oculto", paso === 1);
+    siguiente.classList.toggle("oculto", paso === 6);
+    guardar.classList.toggle("oculto", paso !== 6);
+    guardarEnviar.classList.toggle("oculto", paso !== 6);
+  }
   if (paso === 6) construirResumen();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -375,6 +399,8 @@ async function enviar(guardarYEnviar) {
     return;
   }
 
+  if (nativo) mostrarBotonPrincipal("Guardando…", true);
+
   const botones = [guardar, guardarEnviar, anterior, siguiente];
   botones.forEach((boton) => {
     boton.disabled = true;
@@ -397,12 +423,17 @@ async function enviar(guardarYEnviar) {
       });
       estado = "pendiente de revisión";
     }
+    ocultarBotonPrincipal();
+    configurarBotonAtras(cerrar);
     formulario.classList.add("oculto");
     exito.classList.remove("oculto");
     exitoTexto.textContent = `“${creada.nombre}” quedó como ${estado}.`;
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (fallo) {
     mostrarError(error, fallo.message);
+    if (nativo) {
+      mostrarBotonPrincipal(paso === 6 ? "Guardar y enviar" : "Siguiente →");
+    }
     botones.forEach((boton) => {
       boton.disabled = false;
     });

@@ -29,6 +29,7 @@ class Configuracion(BaseSettings):
     directorio_miniapp: str = "./miniapp"
     zona_horaria: str = "America/Bogota"
     rol_visible: Literal["", "visitante", "prestador", "administrador"] = ""
+    permitir_init_data_dev: bool = True
 
     @property
     def es_produccion(self) -> bool:

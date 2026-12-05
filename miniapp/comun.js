@@ -2,12 +2,77 @@
 
 export const tg = window.Telegram?.WebApp;
 
+let accionPrincipal = null;
+let principalConfigurado = false;
+
 export function iniciarTelegram() {
   try {
     tg?.ready();
     tg?.expand();
+    tg?.setHeaderColor?.("secondary_bg_color");
+    tg?.setBackgroundColor?.("bg_color");
   } catch {
     // Fuera de Telegram la aplicación sigue funcionando en el navegador.
+  }
+}
+
+export function configurarBotonAtras(accion) {
+  try {
+    tg?.BackButton?.show();
+    tg?.BackButton?.onClick(accion);
+  } catch {
+    // Sin botón nativo de regreso.
+  }
+}
+
+export function abrirEnlace(url) {
+  try {
+    if (tg?.openLink) {
+      tg.openLink(url);
+      return;
+    }
+  } catch {
+    // Si openLink falla, se usa el navegador.
+  }
+  window.open(url, "_blank", "noopener");
+}
+
+export function mainButtonDisponible() {
+  return Boolean(tg?.MainButton);
+}
+
+export function configurarAccionPrincipal(accion) {
+  accionPrincipal = accion;
+  if (!tg?.MainButton || principalConfigurado) return;
+  try {
+    tg.MainButton.onClick(() => accionPrincipal?.());
+    principalConfigurado = true;
+  } catch {
+    // Sin MainButton disponible.
+  }
+}
+
+export function mostrarBotonPrincipal(texto, progreso = false) {
+  if (!tg?.MainButton) return false;
+  try {
+    tg.MainButton.setText(texto);
+    if (progreso) {
+      tg.MainButton.showProgress();
+    } else {
+      tg.MainButton.hideProgress();
+    }
+    tg.MainButton.show();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function ocultarBotonPrincipal() {
+  try {
+    tg?.MainButton?.hide();
+  } catch {
+    // Sin MainButton disponible.
   }
 }
 

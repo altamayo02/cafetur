@@ -88,8 +88,9 @@ def test_vista_publicacion_con_url_lan_usa_botones_de_enlace():
     )
 
     botones = [boton for fila in teclado.inline_keyboard for boton in fila]
-    galeria = next(boton for boton in botones if boton.text == "🖼️ Galería")
+    galeria = next(boton for boton in botones if "Galería" in boton.text)
     assert galeria.web_app is None
+    assert "externo" in galeria.text
     assert galeria.url == "http://192.168.1.90:8000/mini/galeria.html?id=7"
 
 

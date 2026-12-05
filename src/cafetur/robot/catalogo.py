@@ -206,25 +206,21 @@ def _vista_publicacion(
     botones: list[list[InlineKeyboardButton]] = []
     if url_publica and es_url_miniapp_valida(url_publica):
         if publicacion.imagenes or publicacion.imagen_principal:
-            botones.append(
-                [
-                    boton_mini(
-                        "🖼️ Galería",
-                        url_publica,
-                        f"galeria.html?id={publicacion.identificador}",
-                    )
-                ]
+            boton = boton_mini(
+                "🖼️ Galería",
+                url_publica,
+                f"galeria.html?id={publicacion.identificador}",
             )
+            if boton is not None:
+                botones.append([boton])
         if publicacion.latitud is not None and publicacion.longitud is not None:
-            botones.append(
-                [
-                    boton_mini(
-                        "🗺️ Ver mapa",
-                        url_publica,
-                        f"mapa.html?id={publicacion.identificador}",
-                    )
-                ]
+            boton = boton_mini(
+                "🗺️ Ver mapa",
+                url_publica,
+                f"mapa.html?id={publicacion.identificador}",
             )
+            if boton is not None:
+                botones.append([boton])
     if publicacion.prestador_id is not None:
         botones.append(
             [

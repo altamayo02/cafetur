@@ -30,6 +30,7 @@ def _configurar_entorno(
     monkeypatch.setenv("CAFETUR_ENTORNO", entorno)
     monkeypatch.setenv("CAFETUR_NIVEL_REGISTRO", "CRITICAL")
     monkeypatch.setenv("CAFETUR_DIRECTORIO_MINIAPP", str(DIRECTORIO))
+    monkeypatch.setenv("CAFETUR_PERMITIR_INIT_DATA_DEV", "true")
 
 
 @pytest.fixture()
@@ -68,10 +69,16 @@ def test_validacion_de_url_para_telegram() -> None:
     assert not es_url_miniapp_valida("")
     assert not es_url_miniapp_valida("no-es-una-url")
 
-    with pytest.raises(ValueError):
-        boton_mini("Abrir", "http://localhost:8000", "formulario.html")
+    assert boton_mini("Abrir", "http://localhost:8000", "formulario.html") is None
+
+    externo = boton_mini("Abrir", "http://192.168.1.90:8000", "galeria.html?id=1")
+    assert externo is not None
+    assert externo.web_app is None
+    assert "externo" in externo.text
+    assert externo.url == "http://192.168.1.90:8000/mini/galeria.html?id=1"
 
     boton = boton_mini("Abrir", "https://cafetur.test", "galeria.html?id=1")
+    assert boton is not None
     assert boton.web_app is not None
     assert boton.web_app.url == "https://cafetur.test/mini/galeria.html?id=1"
 
@@ -89,6 +96,24 @@ def test_ruta_dev_no_existe_en_produccion(
 ) -> None:
     _, ruta = motor_sincrono
     _configurar_entorno(monkeypatch, ruta, "produccion")
+    from cafetur.configuracion import obtener_configuracion
+    from cafetur.servidor import crear_aplicacion
+
+    obtener_configuracion.cache_clear()
+    try:
+        with TestClient(crear_aplicacion()) as cliente:
+            assert cliente.get("/api/v1/dev/init-data").status_code == 404
+    finally:
+        obtener_configuracion.cache_clear()
+
+
+def test_ruta_dev_se_puede_desactivar(
+    monkeypatch: pytest.MonkeyPatch,
+    motor_sincrono: tuple[Engine, Path],
+) -> None:
+    _, ruta = motor_sincrono
+    _configurar_entorno(monkeypatch, ruta)
+    monkeypatch.setenv("CAFETUR_PERMITIR_INIT_DATA_DEV", "false")
     from cafetur.configuracion import obtener_configuracion
     from cafetur.servidor import crear_aplicacion
 

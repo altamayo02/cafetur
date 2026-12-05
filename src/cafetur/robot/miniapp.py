@@ -24,16 +24,21 @@ def es_url_miniapp_valida(url_publica: str) -> bool:
     return True
 
 
-def boton_mini(texto: str, url_publica: str, ruta: str) -> InlineKeyboardButton:
-    """Crea un botón web para una página de la mini aplicación.
+def boton_mini(
+    texto: str,
+    url_publica: str,
+    ruta: str,
+) -> InlineKeyboardButton | None:
+    """Crea el botón de una mini aplicación.
 
-    Telegram exige HTTPS para los botones ``web_app``. En desarrollo con una
-    URL HTTP se usa un botón de enlace normal.
+    Con HTTPS se abre dentro de Telegram como ``web_app``. Con una URL HTTP
+    válida se devuelve un enlace explícitamente marcado como externo. Las URLs
+    locales o inválidas devuelven ``None`` para que el llamador omita el botón.
     """
     if not es_url_miniapp_valida(url_publica):
-        raise ValueError("La URL de la mini aplicación no es válida para Telegram.")
+        return None
     base = url_publica.rstrip("/")
     url = f"{base}/mini/{ruta.lstrip('/')}"
     if base.lower().startswith("https://"):
         return InlineKeyboardButton(text=texto, web_app=WebAppInfo(url=url))
-    return InlineKeyboardButton(text=texto, url=url)
+    return InlineKeyboardButton(text=f"🌐 {texto} (externo)", url=url)

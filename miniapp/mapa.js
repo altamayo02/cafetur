@@ -1,5 +1,7 @@
 import {
+  abrirEnlace,
   cerrar,
+  configurarBotonAtras,
   iniciarTelegram,
   mostrarError,
   parametro,
@@ -22,12 +24,11 @@ const cerrarAbajo = document.querySelector("#cerrar-abajo");
 
 cerrarBoton.addEventListener("click", cerrar);
 cerrarAbajo.addEventListener("click", cerrar);
-try {
-  tg?.BackButton?.show();
-  tg?.BackButton?.onClick(cerrar);
-} catch {
-  // Sin botón nativo de regreso.
-}
+externo.addEventListener("click", (evento) => {
+  evento.preventDefault();
+  abrirEnlace(externo.href);
+});
+configurarBotonAtras(cerrar);
 
 const identificador = Number(parametro("id"));
 if (!Number.isInteger(identificador) || identificador <= 0) {
@@ -103,6 +104,7 @@ async function cargar(publicacionId) {
 
     setTimeout(() => mapa.invalidateSize(), 80);
     window.addEventListener("resize", () => mapa.invalidateSize());
+    tg?.onEvent?.("viewportChanged", () => mapa.invalidateSize());
   } catch (fallo) {
     cargando.classList.add("oculto");
     mostrarError(error, fallo.message);

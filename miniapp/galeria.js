@@ -1,11 +1,11 @@
 import {
   cerrar,
+  configurarBotonAtras,
   crearElemento,
   iniciarTelegram,
   mostrarError,
   parametro,
   pedirJson,
-  tg,
   urlMedio,
   vibrar,
 } from "./comun.js";
@@ -29,12 +29,7 @@ let imagenes = [];
 let indice = 0;
 
 cerrarBoton.addEventListener("click", cerrar);
-try {
-  tg?.BackButton?.show();
-  tg?.BackButton?.onClick(cerrar);
-} catch {
-  // Sin botón nativo de regreso.
-}
+configurarBotonAtras(cerrar);
 
 const identificador = Number(parametro("id"));
 if (!Number.isInteger(identificador) || identificador <= 0) {

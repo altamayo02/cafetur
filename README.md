@@ -174,6 +174,8 @@ El servidor publica tres páginas en `/mini`:
 
 El robot agrega **Galería** y **Ver mapa** en las fichas cuando hay imágenes o coordenadas, y el prestador puede abrir el formulario con `/formulario` o desde **Mis publicaciones**. La galería y el mapa consumen la API pública; el formulario usa `initData` firmado y la misma API de publicaciones.
 
+Con HTTPS, los botones son `web_app` y se abren **dentro de Telegram** como Mini Apps nativas. Las páginas usan `BackButton`, `MainButton` en el formulario, colores del tema, háptica y `openLink` para el mapa.
+
 Telegram exige **HTTPS** para los botones `web_app`. Configura `CAFETUR_URL_PUBLICA` con una dirección pública HTTPS. En desarrollo puedes usar un túnel, por ejemplo:
 
 ```powershell
@@ -186,7 +188,15 @@ y luego copiar la dirección HTTPS en `.env`:
 CAFETUR_URL_PUBLICA=https://tu-subdominio.example
 ```
 
-Si la URL es HTTP, el robot crea botones de enlace normales; si es `localhost`, `127.0.0.1` o una dirección inválida, **omite** los botones de mini aplicación para no romper la ficha. Para probar en el navegador de la computadora, inicia `uvicorn` y abre `http://localhost:8000/mini/`. Para probar en el teléfono dentro de la misma red, usa la IP local de la computadora en `CAFETUR_URL_PUBLICA`, por ejemplo `http://192.168.1.90:8000`, y mantén `uvicorn` escuchando en `0.0.0.0`. En desarrollo el formulario obtiene una identidad firmada de `/api/v1/dev/init-data`; esa ruta no existe en producción.
+Si la URL es HTTP, el robot muestra enlaces explícitos como **🌐 Galería (externo)**; esos enlaces abren fuera de Telegram y son solo para desarrollo. Si es `localhost`, `127.0.0.1` o inválida, **omite** los botones para no romper la ficha. Para probar en el navegador de la computadora, inicia `uvicorn` y abre `http://localhost:8000/mini/`.
+
+Mientras el servidor esté expuesto por un túnel, desactiva la identidad de desarrollo:
+
+```text
+CAFETUR_PERMITIR_INIT_DATA_DEV=false
+```
+
+La ruta `/api/v1/dev/init-data` solo existe en desarrollo, está pensada para el navegador y responde 404 cuando se desactiva o en producción. La Mini App nativa usa el `initData` real de Telegram.
 
 El mapa usa los mosaicos públicos de OpenStreetMap. La atribución «© colaboradores de OpenStreetMap» y la licencia ODbL están visibles en la página. Si el tráfico crece, se debe autoalojar o contratar un proveedor de mosaicos.
 
@@ -213,7 +223,7 @@ Inicia el servidor y registra el webhook:
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 109 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y validación de sus URLs.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 110 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones y validación de sus URLs.
 
 ## Contenedores
 
