@@ -6,7 +6,7 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 
 | Incremento | Estado |
 |---|---|
-| 0 · Cimientos | Implementado y verificado en local. Pendiente de validación del estudiante. |
+| 0 · Cimientos | Validado por el estudiante el 2026-12-04. |
 | 1 · Catálogo público | Validado por el estudiante el 2026-12-03. |
 | 2 · Identidad y prestadores | Implementado con cuentas de demostración. Pendiente de validación del estudiante. |
 
