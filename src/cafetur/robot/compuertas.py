@@ -29,14 +29,14 @@ COMANDOS_COMUNES = frozenset(
         "salud",
         "cancelar",
         "solicitudes",
-        "misolicitudes",
+        "bandeja",
         "rol",
     }
 )
 COMANDOS_POR_ROL: dict[str, frozenset[str]] = {
     "visitante": frozenset({"prestador"}),
-    "prestador": frozenset({"publicaciones", "bandeja", "formulario"}),
-    "administrador": frozenset({"pendientes", "moderar", "autoaceptadas", "reportes"}),
+    "prestador": frozenset({"publicaciones", "formulario"}),
+    "administrador": frozenset({"pendientes", "moderar", "autoaceptadas", "reportes", "responder"}),
 }
 
 CALLBACKS_COMUNES = (
@@ -49,6 +49,7 @@ CALLBACKS_COMUNES = (
     "rol:",
     "sol:ver:",
     "sol:mias",
+    "asistente:admin",
 )
 CALLBACKS_POR_ROL: dict[str, tuple[str, ...]] = {
     "visitante": (

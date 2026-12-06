@@ -6,7 +6,7 @@ import hmac
 import json
 import time
 from collections.abc import Iterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -955,8 +955,8 @@ def test_consultas_y_permisos(
             por_fecha = await solicitudes.listar_todas(
                 sesion,
                 administrador,
-                desde=date.today(),
-                hasta=date.today(),
+                desde=datetime.now(UTC).date(),
+                hasta=datetime.now(UTC).date(),
             )
             assert {item.identificador for item in por_fecha} == {
                 propia.identificador,

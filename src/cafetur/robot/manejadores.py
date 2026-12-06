@@ -56,27 +56,23 @@ def teclado_principal(
     solicitudes_abiertas: int = 0,
     autoaceptadas: int = 0,
     cambiar_rol: bool = False,
-) -> InlineKeyboardMarkup:
-    """Teclado del menú principal según el rol visible."""
+) -> InlineKeyboardMarkup | None:
+    """Teclado del menú principal según el rol visible.
+
+    El visitante no tiene menú inline: los botones aparecen en la respuesta del
+    asistente. Prestador y administrador conservan sus accesos operativos.
+    """
+    if rol == "visitante":
+        return None
     filas = [
         [InlineKeyboardButton(text="🏞️ Destinos", callback_data="destinos")],
         [InlineKeyboardButton(text="📅 Agenda de eventos", callback_data="agenda")],
     ]
-    if rol == "visitante":
-        filas.append([InlineKeyboardButton(text="📨 Mis solicitudes", callback_data="sol:mias")])
-        if puede_solicitar_cuenta(usuario):
-            filas.append(
-                [
-                    InlineKeyboardButton(
-                        text="🏪 Quiero ser prestador",
-                        callback_data="prestador:solicitar",
-                    )
-                ]
-            )
-    elif rol == "prestador":
+    if rol == "prestador":
         filas.append(
             [InlineKeyboardButton(text="🏷️ Mis publicaciones", callback_data="publicaciones:lista")]
         )
+        filas.append([InlineKeyboardButton(text="📨 Mis Solicitudes", callback_data="sol:mias")])
         if usuario.prestador is not None:
             etiqueta_bandeja = "📥 Bandeja de solicitudes"
             if solicitudes_abiertas:
@@ -102,9 +98,8 @@ def teclado_principal(
         if autoaceptadas:
             etiqueta_auto += f" ({autoaceptadas})"
         filas.append([InlineKeyboardButton(text=etiqueta_auto, callback_data="sol:auto")])
-        filas.append(
-            [InlineKeyboardButton(text="📋 Todas las solicitudes", callback_data="sol:todas")]
-        )
+        filas.append([InlineKeyboardButton(text="📥 Bandeja", callback_data="sol:todas")])
+        filas.append([InlineKeyboardButton(text="📨 Mis Solicitudes", callback_data="sol:mias")])
         filas.append([InlineKeyboardButton(text="📊 Reportes", callback_data="reporte:30")])
     filas.append([InlineKeyboardButton(text="👤 Mi cuenta", callback_data="cuenta")])
     if cambiar_rol:
@@ -112,11 +107,21 @@ def teclado_principal(
     return InlineKeyboardMarkup(inline_keyboard=filas)
 
 
-def texto_bienvenida(usuario: Usuario) -> str:
+def texto_bienvenida(usuario: Usuario, rol: str = "visitante") -> str:
     """Mensaje de bienvenida con el nombre del usuario."""
     saludo = f"¡Bienvenido a Cafetur, <b>{_texto(usuario.nombre)}</b>!"
     if not usuario.nombre:
         saludo = "¡Bienvenido a Cafetur!"
+    if rol == "visitante":
+        return (
+            f"{saludo}\n\n"
+            "Soy el asistente de turismo del Eje Cafetero.\n"
+            "Cuéntame qué buscas:\n\n"
+            "• «¿Qué hacer en Salento?»\n"
+            "• «Eventos este fin de semana»\n"
+            "• «Quiero reservar en un hotel»\n\n"
+            "También puedes usar /destinos, /agenda o /ayuda."
+        )
     return (
         f"{saludo}\n\n"
         "Descubre destinos, atractivos, establecimientos, rutas y eventos "
@@ -174,7 +179,7 @@ def texto_ayuda(usuario: Usuario, rol: str, cambiar_rol: bool = False) -> str:
     if rol == "visitante":
         lineas.extend(
             [
-                "/solicitudes — tus solicitudes enviadas",
+                "/solicitudes — Mis Solicitudes",
                 "/cuenta — tu cuenta y tu rol",
             ]
         )
@@ -185,8 +190,8 @@ def texto_ayuda(usuario: Usuario, rol: str, cambiar_rol: bool = False) -> str:
             [
                 "/publicaciones — gestionar tus publicaciones",
                 "/formulario — formulario completo de publicación",
-                "/solicitudes — bandeja de solicitudes recibidas",
-                "/misolicitudes — solicitudes que enviaste",
+                "/solicitudes — Mis Solicitudes",
+                "/bandeja — bandeja de solicitudes recibidas",
                 "/cuenta — tu cuenta y tu rol",
             ]
         )
@@ -196,9 +201,10 @@ def texto_ayuda(usuario: Usuario, rol: str, cambiar_rol: bool = False) -> str:
                 "/pendientes — revisar solicitudes de prestador",
                 "/moderar — moderar publicaciones en revisión",
                 "/autoaceptadas — moderar solicitudes autoaceptadas",
-                "/solicitudes — consultar todas las solicitudes",
+                "/solicitudes — Mis Solicitudes",
+                "/bandeja — bandeja con todas las solicitudes",
+                "/responder — responder una consulta del asistente",
                 "/reportes — reporte operativo",
-                "/misolicitudes — solicitudes que enviaste",
                 "/cuenta — tu cuenta y tu rol",
             ]
         )
@@ -282,7 +288,7 @@ def crear_router_principal(config: Configuracion, fabrica_sesiones: FabricaSesio
                 if rol == "administrador"
                 else 0
             )
-            texto = texto_bienvenida(actor)
+            texto = texto_bienvenida(actor, rol)
             teclado = teclado_principal(
                 actor,
                 rol,

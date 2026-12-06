@@ -41,9 +41,11 @@ CAFETUR_LLM_ACTIVO=true
 CAFETUR_LLM_PROVEEDOR_PRINCIPAL=gemini
 CAFETUR_LLM_MODELO_PRINCIPAL=gemini-3.5-flash-lite
 CAFETUR_LLM_CLAVE_PRINCIPAL=...
+CAFETUR_LLM_URL_PRINCIPAL=https://generativelanguage.googleapis.com/v1beta/openai
 CAFETUR_LLM_PROVEEDOR_RESPALDO=groq
 CAFETUR_LLM_MODELO_RESPALDO=openai/gpt-oss-120b
 CAFETUR_LLM_CLAVE_RESPALDO=...
+CAFETUR_LLM_URL_RESPALDO=https://api.groq.com/openai/v1
 CAFETUR_LLM_MODELO_RESPALDO_2=qwen/qwen3.8-27b
 ```
 
@@ -94,7 +96,7 @@ flowchart LR
 5. Pregunta «¿Cómo va mi solicitud?» y abre **Mis Solicitudes**.
 6. Si es posible, simula el fallo de los proveedores y confirma el mensaje «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**.
 7. Pulsa **Contactar admin**, envía una consulta y confirma la recepción.
-8. Desde el administrador, responde el aviso y verifica que el usuario recibe la respuesta.
+8. Cambia al rol administrador, abre `/bandeja` o `/inicio` para recibir el aviso y responde con `/responder <identificador de Telegram>`. Verifica que el usuario recibe la respuesta.
 
 ## 4. Respaldos
 

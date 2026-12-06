@@ -13,7 +13,7 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 4 · Solicitudes, radicado y avisos | Validado por el estudiante el 2026-12-05. |
 | 5 · Galería, mapa y formulario largo | Validado por el estudiante el 2026-12-05. |
 | 6 · Reportes, seguridad y respaldos | Validado por el estudiante el 2026-12-05. |
-| 7 · Asistente conversacional | En especificación el 2026-12-05. |
+| 7 · Asistente conversacional | Implementado el 2026-12-05; pendiente de validación. |
 
 El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración. El incremento 7 está en especificación: asistente conversacional con Gemini y Groq, menú simplificado del visitante y renombrado de solicitudes.
 
@@ -128,9 +128,9 @@ Comandos y acciones:
 | `/prestador` | Solicitar una cuenta de prestador; pide municipio y nombre del negocio. |
 | `/publicaciones` | Gestionar publicaciones propias: crear, editar, cargar imágenes y enviar a validación. |
 | `/formulario` | Abrir el formulario largo de publicación en la mini aplicación; solo prestador. |
-| `/solicitudes` | Según el rol: solicitudes enviadas, bandeja del prestador o consulta administrativa. |
-| `/misolicitudes` | Solicitudes que enviaste; disponible en los modos prestador y administrador. |
-| `/bandeja` | Solicitudes recibidas por el prestador aprobado. |
+| `/solicitudes` | **Mis Solicitudes**: solicitudes enviadas por el usuario, en cualquier rol. |
+| `/bandeja` | Solicitudes recibidas: bandeja del prestador o todas para el administrador. |
+| `/responder` | Responder una consulta enviada al administrador; solo administrador. |
 | `/rol` | Cambiar el rol visible del robot en desarrollo. |
 | `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
 | `/moderar` | Moderar publicaciones en revisión; solo para el administrador. |
@@ -140,7 +140,7 @@ Comandos y acciones:
 | `/ayuda` | Lista de comandos según el rol. |
 | `/salud` | Confirma que el robot está operativo. |
 
-> **Incremento 7 en especificación:** `/solicitudes` pasará a mostrar las enviadas en todos los roles, `/bandeja` las recibidas del prestador o todas las del administrador, y `/misolicitudes` se eliminará. La tabla anterior describe el comportamiento actual, todavía no el del incremento 7.
+Los mensajes libres en chat privado los atiende el asistente conversacional. Si no hay claves configuradas o los proveedores fallan, responde con el fallback y botones de navegación.
 
 Las fichas muestran descripción, horarios o servicios cuando existen, dirección, enlace a OpenStreetMap, contactos e imagen si la publicación tiene una URL válida. Las imágenes guardadas localmente se envían con `FSInputFile` desde el directorio configurado en `CAFETUR_DIRECTORIO_MEDIOS` (por defecto `./medios`) y se publican en `/medios`.
 
@@ -160,9 +160,9 @@ CAFETUR_ROL_VISIBLE=visitante
 
 Valores: `visitante`, `prestador`, `administrador` o vacío. Solo aplica al identificador de `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`. En desarrollo también puedes cambiarlo en caliente con `/rol`; el rol afecta el menú, los comandos, los botones y los avisos entrantes. Los permisos reales de la base de datos no cambian.
 
-- En modo visitante ves Destinos, Agenda y Mis solicitudes.
-- En modo prestador ves Destinos, Agenda, Mis publicaciones y Bandeja.
-- En modo administrador ves Destinos, Agenda y las bandejas administrativas.
+- En modo visitante no hay menú inline: escribe una consulta y el asistente responde. Los comandos `/destinos`, `/agenda` y `/solicitudes` siguen disponibles.
+- En modo prestador ves Destinos, Agenda, Mis publicaciones, Mis Solicitudes y Bandeja.
+- En modo administrador ves Destinos, Agenda, Mis Solicitudes, Bandeja y las bandejas administrativas.
 - Los avisos dirigidos a un rol se dejan pendientes hasta que cambies a ese rol.
 - En desarrollo, el prestador puede solicitar su propia publicación para probar el ciclo completo; la confirmación muestra una advertencia `[DEV]`. En producción esta autosolicitud se bloquea.
 
@@ -246,9 +246,9 @@ Para restaurar: detén servidor y robot, reemplaza la base por el archivo del re
 - Cada usuario puede tener como máximo 10 solicitudes abiertas para evitar abuso.
 - Los secretos viven en `.env`, fuera del repositorio.
 
-## Asistente conversacional (incremento 7 en especificación)
+## Asistente conversacional
 
-El incremento 7 agregará un asistente para mensajes libres en español. Responderá con datos públicos del catálogo y botones contextuales, sin inventar información ni ejecutar escrituras. Los comandos, botones y flujos activos seguirán siendo deterministas y no llamarán al modelo.
+El asistente responde mensajes libres en español con datos públicos del catálogo y botones contextuales, sin inventar información ni ejecutar escrituras. Los comandos, botones y flujos activos son deterministas y no llaman al modelo.
 
 - **Proveedores:** Gemini `gemini-3.5-flash-lite` como principal; Groq `openai/gpt-oss-120b` y `qwen/qwen3.8-27b` como respaldos.
 - **Fallback:** «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**.
@@ -256,8 +256,17 @@ El incremento 7 agregará un asistente para mensajes libres en español. Respond
 - **Privacidad:** el modelo no recibe el identificador de Telegram ni `initData`; no se registran conversaciones completas.
 - **Menú del visitante:** `/start` y `/inicio` sin teclado inline, con ejemplos de consulta.
 - **Solicitudes:** `/solicitudes` para las enviadas y `/bandeja` para las recibidas; `/misolicitudes` se elimina.
+- **Contacto:** **Contactar admin** pide una consulta, la envía al administrador y este responde con `/responder <identificador>`.
 
-La especificación completa está en [`ESPECIFICACION_FUNCIONAL.md`](docs/ESPECIFICACION_FUNCIONAL.md) y [`ESPECIFICACION_TECNICA.md`](docs/ESPECIFICACION_TECNICA.md). La implementación aún no está incluida en este estado.
+Configura las claves en `.env` y activa el asistente:
+
+```text
+CAFETUR_LLM_ACTIVO=true
+CAFETUR_LLM_CLAVE_PRINCIPAL=...
+CAFETUR_LLM_CLAVE_RESPALDO=...
+```
+
+Con `CAFETUR_LLM_ACTIVO=false` el robot sigue respondiendo con el fallback y los botones de navegación. La especificación completa está en [`ESPECIFICACION_FUNCIONAL.md`](docs/ESPECIFICACION_FUNCIONAL.md) y [`ESPECIFICACION_TECNICA.md`](docs/ESPECIFICACION_TECNICA.md).
 
 ## Pruebas y calidad
 
@@ -267,7 +276,7 @@ La especificación completa está en [`ESPECIFICACION_FUNCIONAL.md`](docs/ESPECI
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram. La suite cubre 119 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, cabeceras de seguridad y límites de solicitudes abiertas.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram ni a los proveedores de modelos. La suite cubre 127 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, asistente con proveedores simulados, fallback, contacto con el administrador, cabeceras de seguridad y límites de solicitudes abiertas.
 
 ## Contenedores
 
@@ -287,9 +296,9 @@ src/cafetur/
 ├── base_datos.py
 ├── modelos/          Entidades, herencia por tipo de publicación y solicitudes
 ├── esquemas/         Contratos de entrada y respuesta
-├── servicios/        Catálogo, identidad, publicaciones, solicitudes, avisos, reportes y sesión
+├── servicios/        Catálogo, identidad, publicaciones, solicitudes, avisos, reportes, asistente y sesión
 ├── rutas/            Salud, catálogo, identidad, publicaciones, solicitudes, reportes y webhook
-├── robot/            Comandos, catálogo, prestadores, publicaciones, solicitudes, reportes y mini apps
+├── robot/            Comandos, catálogo, prestadores, publicaciones, solicitudes, reportes, asistente y mini apps
 ├── utilidades/       Normalización de texto
 ├── permisos.py       Matriz de capacidades por rol
 ├── semilla.py        Datos de demostración

@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ..base_datos import crear_fabrica_sesiones, crear_motor
 from ..configuracion import Configuracion, obtener_configuracion
 from ..registro import configurar_registro
+from ..servicios.asistente import Asistente
+from .asistente import crear_router_asistente
 from .catalogo import crear_router_catalogo
 from .comandos import identificadores_prestadores, publicar_comandos
 from .compuertas import CompuertaRol
@@ -26,6 +28,7 @@ registro = logging.getLogger(__name__)
 def crear_robot(
     config: Configuracion,
     fabrica_sesiones: async_sessionmaker[AsyncSession],
+    asistente: Asistente | None = None,
 ) -> tuple[Bot, Dispatcher]:
     """Crea el robot y el despachador con los manejadores registrados."""
     robot = Bot(
@@ -39,6 +42,9 @@ def crear_robot(
     despachador.include_router(crear_router_solicitudes(config, fabrica_sesiones))
     despachador.include_router(crear_router_reportes(config, fabrica_sesiones))
     despachador.include_router(crear_router_catalogo(config, fabrica_sesiones))
+    despachador.include_router(
+        crear_router_asistente(config, fabrica_sesiones, asistente=asistente)
+    )
 
     compuerta = CompuertaRol(config)
     despachador.message.outer_middleware(compuerta)

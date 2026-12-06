@@ -31,6 +31,20 @@ class Configuracion(BaseSettings):
     zona_horaria: str = "America/Bogota"
     rol_visible: Literal["", "visitante", "prestador", "administrador"] = ""
     permitir_init_data_dev: bool = True
+    llm_activo: bool = False
+    llm_proveedor_principal: str = "gemini"
+    llm_modelo_principal: str = "gemini-3.5-flash-lite"
+    llm_clave_principal: str = ""
+    llm_url_principal: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    llm_proveedor_respaldo: str = "groq"
+    llm_modelo_respaldo: str = "openai/gpt-oss-120b"
+    llm_clave_respaldo: str = ""
+    llm_url_respaldo: str = "https://api.groq.com/openai/v1"
+    llm_modelo_respaldo_2: str = "qwen/qwen3.8-27b"
+    llm_timeout: float = 10.0
+    llm_max_concurrentes: int = 4
+    llm_max_tokens: int = 400
+    llm_max_rpm: int = 15
 
     @property
     def es_produccion(self) -> bool:

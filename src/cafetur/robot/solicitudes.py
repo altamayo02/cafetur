@@ -331,7 +331,7 @@ def crear_router_solicitudes(
             actor = await _actor(sesion, telegram)
             elementos = await solicitudes.listar_enviadas(sesion, actor)
             await sesion.commit()
-            texto = texto_lista(elementos, actor, "📨 <b>Mis solicitudes</b>")
+            texto = texto_lista(elementos, actor, "📨 <b>Mis Solicitudes</b>")
             teclado = teclado_lista(elementos, actor) if elementos else None
         await mensaje.answer(texto, reply_markup=teclado)
 
@@ -381,7 +381,7 @@ def crear_router_solicitudes(
             texto = texto_lista(
                 elementos,
                 actor,
-                f"📋 <b>Solicitudes · {html.escape(etiqueta)}</b>",
+                f"📥 <b>Bandeja · {html.escape(etiqueta)}</b>",
             )
             teclado = teclado_lista(elementos, actor) if elementos else None
         await mensaje.answer(texto, reply_markup=teclado)
@@ -463,7 +463,13 @@ def crear_router_solicitudes(
 
     @router.message(Command("solicitudes"))
     async def comando_solicitudes(mensaje: Message) -> None:
-        """Abre la vista de solicitudes adecuada para el rol."""
+        """Lista las solicitudes enviadas por el usuario, en cualquier rol."""
+        if mensaje.from_user is not None:
+            await _mostrar_mias(mensaje, mensaje.from_user)
+
+    @router.message(Command("bandeja"))
+    async def comando_bandeja(mensaje: Message) -> None:
+        """Lista las solicitudes recibidas según el rol."""
         if mensaje.from_user is None:
             return
         async with fabrica_sesiones() as sesion:
@@ -475,19 +481,10 @@ def crear_router_solicitudes(
         elif rol == "prestador":
             await _mostrar_bandeja(mensaje, mensaje.from_user)
         else:
-            await _mostrar_mias(mensaje, mensaje.from_user)
-
-    @router.message(Command("misolicitudes"))
-    async def comando_misolicitudes(mensaje: Message) -> None:
-        """Lista las solicitudes enviadas por el usuario."""
-        if mensaje.from_user is not None:
-            await _mostrar_mias(mensaje, mensaje.from_user)
-
-    @router.message(Command("bandeja"))
-    async def comando_bandeja(mensaje: Message) -> None:
-        """Lista las solicitudes recibidas por el prestador."""
-        if mensaje.from_user is not None:
-            await _mostrar_bandeja(mensaje, mensaje.from_user)
+            await mensaje.answer(
+                "La bandeja es para prestadores y administradores. "
+                "Usa /solicitudes para ver las que enviaste."
+            )
 
     @router.message(Command("autoaceptadas"))
     async def comando_autoaceptadas(mensaje: Message) -> None:

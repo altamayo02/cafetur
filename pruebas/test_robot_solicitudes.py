@@ -30,7 +30,8 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import StaticPool
 
 from cafetur.configuracion import Configuracion
-from cafetur.modelos import Base, Categoria, Establecimiento, Municipio, Solicitud
+from cafetur.esquemas.asistente import AccionAsistente, RespuestaAsistente
+from cafetur.modelos import AvisoSalida, Base, Categoria, Establecimiento, Municipio, Solicitud
 from cafetur.robot import roles
 from cafetur.robot.principal import crear_robot
 from cafetur.servicios import identidad
@@ -48,6 +49,7 @@ class SesionFalsa(BaseSession):
         super().__init__()
         self.enviados: list[tuple[int, str]] = []
         self.alertas: list[str | None] = []
+        self.teclados: list[tuple[int, object]] = []
 
     async def close(self) -> None:
         return None
@@ -68,6 +70,8 @@ class SesionFalsa(BaseSession):
         if isinstance(method, (SendMessage, EditMessageText)):
             texto = method.text or ""
             self.enviados.append((method.chat_id, texto))
+            if isinstance(method, SendMessage):
+                self.teclados.append((method.chat_id, method.reply_markup))
             return Message(
                 message_id=len(self.enviados),
                 date=datetime.now(UTC),
@@ -139,6 +143,7 @@ def _radicado(textos: list[str]) -> str:
 
 async def _preparar(
     directorio: Path,
+    asistente=None,
 ) -> tuple[
     AsyncEngine,
     async_sessionmaker[AsyncSession],
@@ -221,7 +226,7 @@ async def _preparar(
         identificador_administrador=ADMINISTRADOR,
         directorio_medios=str(directorio),
     )
-    robot, despachador = crear_robot(config, fabrica)
+    robot, despachador = crear_robot(config, fabrica, asistente=asistente)
     sesion_falsa = SesionFalsa()
     robot.session = sesion_falsa
     return (
@@ -372,7 +377,7 @@ async def test_autoaceptacion_y_moderacion_desde_el_robot(tmp_path: Path) -> Non
 
         await despachador.feed_update(robot, _mensaje(5, administrador, "/autoaceptadas"))
         assert any(
-            "Solicitudes · Autoaceptadas" in texto
+            "Bandeja · Autoaceptadas" in texto
             for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
         )
         await despachador.feed_update(
@@ -414,8 +419,7 @@ async def test_compuerta_bloquea_comandos_y_botones_de_otro_rol(tmp_path: Path) 
 
         await despachador.feed_update(robot, _mensaje(3, administrador, "/ayuda"))
         assert any(
-            "tus solicitudes enviadas" in texto
-            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+            "Mis Solicitudes" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
         )
     finally:
         roles.limpiar_roles_visibles()
@@ -451,6 +455,156 @@ async def test_admin_consulta_reporte_operativo(tmp_path: Path) -> None:
         await motor.dispose()
 
 
+class AsistenteFalso:
+    """Asistente simulado para probar el manejador sin llamar a un proveedor."""
+
+    disponible = True
+
+    def __init__(self) -> None:
+        self.llamadas: list[str] = []
+
+    async def responder(self, _sesion, texto: str) -> RespuestaAsistente:
+        self.llamadas.append(texto)
+        return RespuestaAsistente(
+            respuesta=f"Respuesta de prueba para: {texto}",
+            acciones=[
+                AccionAsistente(tipo="destinos"),
+                AccionAsistente(tipo="agenda"),
+            ],
+        )
+
+
+async def test_visitante_inicia_sin_menu_inline(tmp_path: Path) -> None:
+    (
+        motor,
+        _,
+        robot,
+        despachador,
+        sesion_falsa,
+        _,
+        _,
+    ) = await _preparar(tmp_path)
+    visitante = _usuario(VISITANTE, "Visitante")
+    roles.limpiar_roles_visibles()
+
+    try:
+        await despachador.feed_update(robot, _mensaje(1, visitante, "/start"))
+        assert any(
+            "Cuéntame qué buscas" in texto for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+        teclados = [teclado for chat, teclado in sesion_falsa.teclados if chat == VISITANTE]
+        assert teclados and teclados[-1] is None
+    finally:
+        roles.limpiar_roles_visibles()
+        await robot.session.close()
+        await motor.dispose()
+
+
+async def test_asistente_responde_y_ofrece_botones(tmp_path: Path) -> None:
+    asistente = AsistenteFalso()
+    (
+        motor,
+        _,
+        robot,
+        despachador,
+        sesion_falsa,
+        _,
+        _,
+    ) = await _preparar(tmp_path, asistente=asistente)
+    visitante = _usuario(VISITANTE, "Visitante")
+    roles.limpiar_roles_visibles()
+
+    try:
+        await despachador.feed_update(robot, _mensaje(1, visitante, "¿Qué hacer en Manizales?"))
+        assert asistente.llamadas == ["¿Qué hacer en Manizales?"]
+        assert any(
+            "Respuesta de prueba" in texto for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+        teclados = [teclado for chat, teclado in sesion_falsa.teclados if chat == VISITANTE]
+        assert teclados
+        teclado = teclados[-1]
+        assert teclado is not None
+        botones = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
+        assert {"destinos", "agenda"} <= botones
+    finally:
+        roles.limpiar_roles_visibles()
+        await robot.session.close()
+        await motor.dispose()
+
+
+async def test_fallback_y_contacto_con_administrador(tmp_path: Path) -> None:
+    (
+        motor,
+        fabrica,
+        robot,
+        despachador,
+        sesion_falsa,
+        _,
+        _,
+    ) = await _preparar(tmp_path)
+    visitante = _usuario(VISITANTE, "Visitante")
+    administrador = _usuario(ADMINISTRADOR, "Administrador")
+    roles.limpiar_roles_visibles()
+
+    try:
+        await despachador.feed_update(robot, _mensaje(1, visitante, "Hola, necesito ayuda"))
+        assert any(
+            "El asistente no está disponible" in texto
+            for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+        teclado = [teclado for chat, teclado in sesion_falsa.teclados if chat == VISITANTE][-1]
+        assert teclado is not None
+        botones = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
+        assert {"destinos", "agenda", "asistente:admin"} <= botones
+
+        await despachador.feed_update(robot, _callback(2, visitante, "asistente:admin"))
+        assert any(
+            "Escribe tu consulta" in texto for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+        await despachador.feed_update(
+            robot,
+            _mensaje(3, visitante, "Quiero saber si hay eventos este fin de semana."),
+        )
+        assert any(
+            "Tu consulta fue enviada" in texto for texto in _notificaciones(sesion_falsa, VISITANTE)
+        )
+        async with fabrica() as sesion:
+            consulta = await sesion.scalar(
+                select(AvisoSalida).order_by(AvisoSalida.identificador.desc())
+            )
+        assert consulta is not None
+        assert "Consulta para el asistente" in consulta.texto
+        assert str(VISITANTE) in consulta.texto
+
+        roles.fijar_rol_visible(ADMINISTRADOR, "administrador")
+        await despachador.feed_update(
+            robot,
+            _mensaje(4, administrador, f"/responder {VISITANTE}"),
+        )
+        assert any(
+            "Escribe la respuesta" in texto
+            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+        await despachador.feed_update(
+            robot,
+            _mensaje(5, administrador, "Sí, hay eventos el sábado."),
+        )
+        assert any(
+            "Respuesta enviada" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+        async with fabrica() as sesion:
+            respuesta = await sesion.scalar(
+                select(AvisoSalida).order_by(AvisoSalida.identificador.desc())
+            )
+        assert respuesta is not None
+        assert "Respuesta del administrador" in respuesta.texto
+        assert "eventos el sábado" in respuesta.texto
+    finally:
+        roles.limpiar_roles_visibles()
+        await robot.session.close()
+        await motor.dispose()
+
+
 async def test_admin_cambia_rol_visible(tmp_path: Path) -> None:
     (
         motor,
@@ -479,19 +633,23 @@ async def test_admin_cambia_rol_visible(tmp_path: Path) -> None:
 
         await despachador.feed_update(robot, _mensaje(3, administrador, "/bandeja"))
         assert any(
-            "Cambia al rol prestador" in texto
+            "La bandeja es para prestadores y administradores" in texto
             for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
         )
 
         await despachador.feed_update(robot, _mensaje(4, administrador, "/solicitudes"))
         assert any(
-            "Mis solicitudes" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+            "Mis Solicitudes" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
         )
 
         await despachador.feed_update(robot, _callback(5, administrador, "rol:administrador"))
-        await despachador.feed_update(robot, _mensaje(6, administrador, "/solicitudes"))
+        await despachador.feed_update(robot, _mensaje(6, administrador, "/bandeja"))
         assert any(
-            "Solicitudes · Todas" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+            "Bandeja · Todas" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
+        )
+        await despachador.feed_update(robot, _mensaje(7, administrador, "/solicitudes"))
+        assert any(
+            "Mis Solicitudes" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
         )
     finally:
         roles.limpiar_roles_visibles()

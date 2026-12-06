@@ -6,7 +6,7 @@ import hmac
 import json
 import time
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -201,7 +201,7 @@ def test_reporte_agrega_conteos_y_rango(
                 sesion, ADMINISTRADOR, "Administrador", ADMINISTRADOR
             )
             visitante = await identidad.resolver_usuario(sesion, VISITANTE, "Visitante")
-            hoy = date.today()
+            hoy = datetime.now(UTC).date()
             reporte = await reportes.generar_reporte(
                 sesion,
                 administrador,
@@ -241,11 +241,14 @@ def test_api_reporte_exige_administrador(
 
     cabeceras_admin = {"X-Telegram-Init-Data": _datos_inicio(ADMINISTRADOR)}
     cabeceras_visitante = {"X-Telegram-Init-Data": _datos_inicio(VISITANTE, "Visitante")}
-    hoy = date.today().isoformat()
+    hoy = datetime.now(UTC).date().isoformat()
 
     respuesta = cliente_reportes.get(
         "/api/v1/reportes",
-        params={"desde": (date.today() - timedelta(days=30)).isoformat(), "hasta": hoy},
+        params={
+            "desde": (datetime.now(UTC).date() - timedelta(days=30)).isoformat(),
+            "hasta": hoy,
+        },
         headers=cabeceras_admin,
     )
     assert respuesta.status_code == 200, respuesta.text
@@ -260,7 +263,10 @@ def test_api_reporte_exige_administrador(
 
     invalida = cliente_reportes.get(
         "/api/v1/reportes",
-        params={"desde": hoy, "hasta": (date.today() - timedelta(days=2)).isoformat()},
+        params={
+            "desde": hoy,
+            "hasta": (datetime.now(UTC).date() - timedelta(days=2)).isoformat(),
+        },
         headers=cabeceras_admin,
     )
     assert invalida.status_code == 422

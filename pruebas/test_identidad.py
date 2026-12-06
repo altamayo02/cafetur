@@ -410,14 +410,9 @@ def test_menu_segun_rol() -> None:
 
     visitante = _usuario("visitante")
     assert puede_solicitar_cuenta(visitante)
-    destinos = {
-        boton.callback_data
-        for fila in teclado_principal(visitante, "visitante").inline_keyboard
-        for boton in fila
-    }
-    assert "prestador:solicitar" in destinos
-    assert "prestador:pendientes" not in destinos
+    assert teclado_principal(visitante, "visitante") is None
     assert "/prestador" in texto_ayuda(visitante, "visitante")
+    assert "/solicitudes" in texto_ayuda(visitante, "visitante")
 
     pendiente = _usuario("visitante", "pendiente")
     assert not puede_solicitar_cuenta(pendiente)
@@ -450,15 +445,7 @@ def test_rol_visible_separa_los_flujos() -> None:
     roles.limpiar_roles_visibles()
     try:
         assert roles.rol_visible(config, administrador) == "visitante"
-        botones = {
-            boton.callback_data
-            for fila in teclado_principal(administrador, "visitante").inline_keyboard
-            for boton in fila
-        }
-        assert "sol:mias" in botones
-        assert "sol:todas" not in botones
-        assert "prestador:pendientes" not in botones
-        assert "publicaciones:lista" not in botones
+        assert teclado_principal(administrador, "visitante") is None
 
         roles.fijar_rol_visible(administrador.identificador_telegram, "administrador")
         assert roles.rol_visible(config, administrador) == "administrador"
@@ -468,6 +455,6 @@ def test_rol_visible_separa_los_flujos() -> None:
             for boton in fila
         }
         assert "sol:todas" in botones_admin
-        assert "sol:mias" not in botones_admin
+        assert "sol:mias" in botones_admin
     finally:
         roles.limpiar_roles_visibles()
