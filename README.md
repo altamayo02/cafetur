@@ -13,7 +13,7 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 4 · Solicitudes, radicado y avisos | Validado por el estudiante el 2026-12-05. |
 | 5 · Galería, mapa y formulario largo | Validado por el estudiante el 2026-12-05. |
 | 6 · Reportes, seguridad y respaldos | Validado por el estudiante el 2026-12-05. |
-| 7 · Asistente conversacional | Implementado el 2026-12-05; pendiente de validación. |
+| 7 · Asistente conversacional | Validado por el estudiante el 2026-12-05. |
 
 El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración. El incremento 7 está en especificación: asistente conversacional con Gemini y Groq, menú simplificado del visitante y renombrado de solicitudes.
 
