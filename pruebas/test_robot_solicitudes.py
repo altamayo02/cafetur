@@ -31,7 +31,7 @@ from sqlalchemy.pool import StaticPool
 
 from cafetur.configuracion import Configuracion
 from cafetur.esquemas.asistente import AccionAsistente, RespuestaAsistente
-from cafetur.modelos import AvisoSalida, Base, Categoria, Establecimiento, Municipio, Solicitud
+from cafetur.modelos import Base, Categoria, Establecimiento, Municipio, Solicitud
 from cafetur.robot import roles
 from cafetur.robot.principal import crear_robot
 from cafetur.servicios import identidad
@@ -225,6 +225,8 @@ async def _preparar(
         token_telegram="123456:ABCDEF",
         identificador_administrador=ADMINISTRADOR,
         directorio_medios=str(directorio),
+        llm_clave_principal="",
+        llm_clave_respaldo="",
     )
     robot, despachador = crear_robot(config, fabrica, asistente=asistente)
     sesion_falsa = SesionFalsa()
@@ -532,10 +534,10 @@ async def test_asistente_responde_y_ofrece_botones(tmp_path: Path) -> None:
         await motor.dispose()
 
 
-async def test_fallback_y_contacto_con_administrador(tmp_path: Path) -> None:
+async def test_fallback_amigable_sin_contacto_admin(tmp_path: Path) -> None:
     (
         motor,
-        fabrica,
+        _,
         robot,
         despachador,
         sesion_falsa,
@@ -543,62 +545,18 @@ async def test_fallback_y_contacto_con_administrador(tmp_path: Path) -> None:
         _,
     ) = await _preparar(tmp_path)
     visitante = _usuario(VISITANTE, "Visitante")
-    administrador = _usuario(ADMINISTRADOR, "Administrador")
     roles.limpiar_roles_visibles()
 
     try:
         await despachador.feed_update(robot, _mensaje(1, visitante, "Hola, necesito ayuda"))
         assert any(
-            "El asistente no está disponible" in texto
+            "Ahora mismo no puedo responder esa consulta" in texto
             for texto in _notificaciones(sesion_falsa, VISITANTE)
         )
         teclado = [teclado for chat, teclado in sesion_falsa.teclados if chat == VISITANTE][-1]
         assert teclado is not None
         botones = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
-        assert {"destinos", "agenda", "asistente:admin"} <= botones
-
-        await despachador.feed_update(robot, _callback(2, visitante, "asistente:admin"))
-        assert any(
-            "Escribe tu consulta" in texto for texto in _notificaciones(sesion_falsa, VISITANTE)
-        )
-        await despachador.feed_update(
-            robot,
-            _mensaje(3, visitante, "Quiero saber si hay eventos este fin de semana."),
-        )
-        assert any(
-            "Tu consulta fue enviada" in texto for texto in _notificaciones(sesion_falsa, VISITANTE)
-        )
-        async with fabrica() as sesion:
-            consulta = await sesion.scalar(
-                select(AvisoSalida).order_by(AvisoSalida.identificador.desc())
-            )
-        assert consulta is not None
-        assert "Consulta para el asistente" in consulta.texto
-        assert str(VISITANTE) in consulta.texto
-
-        roles.fijar_rol_visible(ADMINISTRADOR, "administrador")
-        await despachador.feed_update(
-            robot,
-            _mensaje(4, administrador, f"/responder {VISITANTE}"),
-        )
-        assert any(
-            "Escribe la respuesta" in texto
-            for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
-        )
-        await despachador.feed_update(
-            robot,
-            _mensaje(5, administrador, "Sí, hay eventos el sábado."),
-        )
-        assert any(
-            "Respuesta enviada" in texto for texto in _notificaciones(sesion_falsa, ADMINISTRADOR)
-        )
-        async with fabrica() as sesion:
-            respuesta = await sesion.scalar(
-                select(AvisoSalida).order_by(AvisoSalida.identificador.desc())
-            )
-        assert respuesta is not None
-        assert "Respuesta del administrador" in respuesta.texto
-        assert "eventos el sábado" in respuesta.texto
+        assert botones == {"destinos", "agenda"}
     finally:
         roles.limpiar_roles_visibles()
         await robot.session.close()

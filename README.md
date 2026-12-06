@@ -130,7 +130,6 @@ Comandos y acciones:
 | `/formulario` | Abrir el formulario largo de publicación en la mini aplicación; solo prestador. |
 | `/solicitudes` | **Mis Solicitudes**: solicitudes enviadas por el usuario, en cualquier rol. |
 | `/bandeja` | Solicitudes recibidas: bandeja del prestador o todas para el administrador. |
-| `/responder` | Responder una consulta enviada al administrador; solo administrador. |
 | `/rol` | Cambiar el rol visible del robot en desarrollo. |
 | `/pendientes` | Revisar solicitudes de prestador; solo para el administrador. |
 | `/moderar` | Moderar publicaciones en revisión; solo para el administrador. |
@@ -251,22 +250,21 @@ Para restaurar: detén servidor y robot, reemplaza la base por el archivo del re
 El asistente responde mensajes libres en español con datos públicos del catálogo y botones contextuales, sin inventar información ni ejecutar escrituras. Los comandos, botones y flujos activos son deterministas y no llaman al modelo.
 
 - **Proveedores:** Gemini `gemini-3.5-flash-lite` como principal; Groq `openai/gpt-oss-120b` y `qwen/qwen3.8-27b` como respaldos.
-- **Fallback:** «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**.
+- **Fallback:** «Ahora mismo no puedo responder esa consulta, pero no te preocupes: usa los botones para explorar destinos o revisar la agenda. 👇» con **Destinos** y **Agenda**.
 - **Límites:** sin cuota por usuario; solo concurrencia, timeout y peticiones por minuto globales.
 - **Privacidad:** el modelo no recibe el identificador de Telegram ni `initData`; no se registran conversaciones completas.
 - **Menú del visitante:** `/start` y `/inicio` sin teclado inline, con ejemplos de consulta.
 - **Solicitudes:** `/solicitudes` para las enviadas y `/bandeja` para las recibidas; `/misolicitudes` se elimina.
-- **Contacto:** **Contactar admin** pide una consulta, la envía al administrador y este responde con `/responder <identificador>`.
+- **Sin escalamiento humano:** el asistente no ofrece contacto con el administrador ni crea consultas.
 
-Configura las claves en `.env` y activa el asistente:
+Configura las claves en `.env`:
 
 ```text
-CAFETUR_LLM_ACTIVO=true
 CAFETUR_LLM_CLAVE_PRINCIPAL=...
 CAFETUR_LLM_CLAVE_RESPALDO=...
 ```
 
-Con `CAFETUR_LLM_ACTIVO=false` el robot sigue respondiendo con el fallback y los botones de navegación. La especificación completa está en [`ESPECIFICACION_FUNCIONAL.md`](docs/ESPECIFICACION_FUNCIONAL.md) y [`ESPECIFICACION_TECNICA.md`](docs/ESPECIFICACION_TECNICA.md).
+Si no hay claves, el robot responde con el fallback y los botones de navegación. La especificación completa está en [`ESPECIFICACION_FUNCIONAL.md`](docs/ESPECIFICACION_FUNCIONAL.md) y [`ESPECIFICACION_TECNICA.md`](docs/ESPECIFICACION_TECNICA.md).
 
 ## Pruebas y calidad
 
@@ -276,7 +274,7 @@ Con `CAFETUR_LLM_ACTIVO=false` el robot sigue respondiendo con el fallback y los
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram ni a los proveedores de modelos. La suite cubre 127 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, asistente con proveedores simulados, fallback, contacto con el administrador, cabeceras de seguridad y límites de solicitudes abiertas.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram ni a los proveedores de modelos. La suite cubre 127 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, asistente con proveedores simulados, fallback amigable, cabeceras de seguridad y límites de solicitudes abiertas.
 
 ## Contenedores
 

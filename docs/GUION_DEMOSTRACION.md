@@ -37,7 +37,6 @@ CAFETUR_PERMITIR_INIT_DATA_DEV=false
 Para el asistente conversacional, completa en `.env` las claves de Gemini y Groq:
 
 ```text
-CAFETUR_LLM_ACTIVO=true
 CAFETUR_LLM_PROVEEDOR_PRINCIPAL=gemini
 CAFETUR_LLM_MODELO_PRINCIPAL=gemini-3.5-flash-lite
 CAFETUR_LLM_CLAVE_PRINCIPAL=...
@@ -94,9 +93,7 @@ flowchart LR
 3. Prueba una consulta ambigua, por ejemplo «Quiero ir a un lugar bonito», y confirma que pide aclaración.
 4. Prueba una consulta fuera de alcance y confirma que redirige a destinos o agenda sin inventar datos.
 5. Pregunta «¿Cómo va mi solicitud?» y abre **Mis Solicitudes**.
-6. Si es posible, simula el fallo de los proveedores y confirma el mensaje «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**.
-7. Pulsa **Contactar admin**, envía una consulta y confirma la recepción.
-8. Cambia al rol administrador, abre `/bandeja` o `/inicio` para recibir el aviso y responde con `/responder <identificador de Telegram>`. Verifica que el usuario recibe la respuesta.
+6. Si es posible, simula el fallo de los proveedores y confirma el mensaje «Ahora mismo no puedo responder esa consulta…» con **Destinos** y **Agenda**. Verifica que no aparece **Contactar admin**.
 
 ## 4. Respaldos
 

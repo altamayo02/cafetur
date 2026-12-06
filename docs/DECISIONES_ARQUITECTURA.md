@@ -137,7 +137,7 @@ Cada decisión incluye: identificador, título, estado, contexto, decisión, alt
 
 - **Estado:** Ratificada.
 - **Contexto:** se requiere un asistente que responda mensajes libres sobre turismo, con buena calidad en español y bajo costo para un proyecto de curso.
-- **Decisión:** usar Gemini `gemini-3.5-flash-lite` como proveedor principal, Groq `openai/gpt-oss-120b` como respaldo y Groq `qwen/qwen3.8-27b` como segundo respaldo. Sin modelos locales. Sin cuota por usuario; solo límites globales de concurrencia, tiempo y peticiones por minuto. El fallback no reintenta y ofrece contacto con el administrador.
+- **Decisión:** usar Gemini `gemini-3.5-flash-lite` como proveedor principal, Groq `openai/gpt-oss-120b` como respaldo y Groq `qwen/qwen3.8-27b` como segundo respaldo. Sin modelos locales. Sin cuota por usuario; solo límites globales de concurrencia, tiempo y peticiones por minuto. El fallback no reintenta y ofrece Destinos y Agenda.
 - **Alternativas:** OpenCode Go (orientado a agentes de codificación y con monitoreo de abuso), OpenAI o Anthropic (mayor costo), modelos gratuitos de OpenCode Console (limitados a OpenCode y con posibles usos de datos), modelos locales (descartados por hardware y operación).
 - **Consecuencias:** dependencia de capas gratuitas con límites y catálogos cambiantes; se necesita una abstracción de proveedor, métricas, aviso de privacidad y un fallback determinista. No hay cambios de esquema: las consultas al administrador usan `AVISO_SALIDA`.
 

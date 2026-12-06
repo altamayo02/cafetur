@@ -14,7 +14,6 @@ ACCIONES_PERMITIDAS = frozenset(
         "ver_eventos",
         "mis_solicitudes",
         "solicitar_prestador",
-        "contactar_admin",
         "destinos",
         "agenda",
     }

@@ -31,7 +31,6 @@ class Configuracion(BaseSettings):
     zona_horaria: str = "America/Bogota"
     rol_visible: Literal["", "visitante", "prestador", "administrador"] = ""
     permitir_init_data_dev: bool = True
-    llm_activo: bool = False
     llm_proveedor_principal: str = "gemini"
     llm_modelo_principal: str = "gemini-3.5-flash-lite"
     llm_clave_principal: str = ""

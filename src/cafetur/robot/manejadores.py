@@ -203,7 +203,6 @@ def texto_ayuda(usuario: Usuario, rol: str, cambiar_rol: bool = False) -> str:
                 "/autoaceptadas — moderar solicitudes autoaceptadas",
                 "/solicitudes — Mis Solicitudes",
                 "/bandeja — bandeja con todas las solicitudes",
-                "/responder — responder una consulta del asistente",
                 "/reportes — reporte operativo",
                 "/cuenta — tu cuenta y tu rol",
             ]

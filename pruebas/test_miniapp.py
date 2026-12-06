@@ -187,17 +187,12 @@ def test_teclado_acciones_del_asistente() -> None:
     acciones = [
         AccionAsistente(tipo="ver_publicacion", id=12),
         AccionAsistente(tipo="ver_mapa", id=12),
-        AccionAsistente(tipo="contactar_admin"),
     ]
-    config = Configuracion(
-        url_publica="https://cafetur.test",
-        identificador_administrador=123,
-    )
-    teclado = teclado_acciones(config, acciones, "visitante")
+    config = Configuracion(url_publica="https://cafetur.test")
+    teclado = teclado_acciones(config, acciones)
     assert teclado is not None
     callbacks = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
     assert "publicacion:12" in callbacks
-    assert "asistente:admin" in callbacks
     web_apps = {
         boton.web_app.url
         for fila in teclado.inline_keyboard
@@ -206,25 +201,10 @@ def test_teclado_acciones_del_asistente() -> None:
     }
     assert "https://cafetur.test/mini/mapa.html?id=12" in web_apps
 
-    local = Configuracion(
-        url_publica="http://localhost:8000",
-        identificador_administrador=123,
-    )
-    teclado_local = teclado_acciones(local, acciones, "visitante")
+    local = Configuracion(url_publica="http://localhost:8000")
+    teclado_local = teclado_acciones(local, acciones)
     assert teclado_local is not None
     assert all(boton.web_app is None for fila in teclado_local.inline_keyboard for boton in fila)
-
-    teclado_admin = teclado_acciones(
-        config,
-        [AccionAsistente(tipo="contactar_admin")],
-        "administrador",
-    )
-    assert teclado_admin is not None
-    callbacks_admin = {
-        boton.callback_data for fila in teclado_admin.inline_keyboard for boton in fila
-    }
-    assert "asistente:admin" not in callbacks_admin
-    assert {"destinos", "agenda"} <= callbacks_admin
 
 
 def test_teclado_reportes_abre_mini_app_segun_url() -> None:

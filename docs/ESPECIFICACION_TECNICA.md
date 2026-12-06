@@ -134,7 +134,7 @@ flowchart LR
 - Cada usuario puede mantener como máximo 10 solicitudes abiertas; el servicio rechaza nuevas creaciones por encima de ese límite.
 - El asistente recibe solo el texto del usuario y el contexto público del catálogo; nunca el identificador de Telegram, el nombre ni `initData`.
 - Las acciones propuestas por el modelo se validan contra una lista permitida y los identificadores se comprueban en la base de datos. El modelo no puede generar `callback_data`, URLs ni ejecutar escrituras.
-- Las claves de Gemini y Groq viven en `.env`; el asistente se puede desactivar con `CAFETUR_LLM_ACTIVO=false`.
+- Las claves de Gemini y Groq viven en `.env`. El asistente está activo cuando hay al menos una clave; sin claves se usa el fallback determinista.
 - El asistente tiene límites globales de concurrencia, tiempo y peticiones por minuto. No hay cuota por usuario.
 
 ## 8. Mini aplicaciones
@@ -278,13 +278,13 @@ sequenceDiagram
 - **Contexto:** el servidor recupera municipios, publicaciones y eventos publicados; entrega al modelo un resumen acotado, sin identidad de Telegram ni datos privados.
 - **Herramientas de solo lectura:** `buscar_publicaciones`, `obtener_publicacion`, `listar_municipios`, `listar_eventos` y `listar_categorias`. El modelo solicita; el servidor ejecuta.
 - **Salida:** `respuesta` y hasta cuatro `acciones`. El servidor descarta tipos desconocidos, valida que los identificadores existan y sean públicos, elimina duplicados y agrega **Destinos** y **Agenda** si no queda ninguna acción válida.
-- **Acciones permitidas:** `ver_publicacion`, `ver_mapa`, `ver_galeria`, `ver_municipio`, `ver_eventos`, `mis_solicitudes`, `solicitar_prestador`, `contactar_admin`, `destinos` y `agenda`. Las etiquetas de los botones las define el servidor.
+- **Acciones permitidas:** `ver_publicacion`, `ver_mapa`, `ver_galeria`, `ver_municipio`, `ver_eventos`, `mis_solicitudes`, `solicitar_prestador`, `destinos` y `agenda`. Las etiquetas de los botones las define el servidor.
 - **Texto:** se escapa antes de enviarlo y se recorta a unos 700 caracteres. El modelo no puede inyectar HTML ni `callback_data`.
 - **Proveedores:** Gemini `gemini-3.5-flash-lite` como principal; Groq `openai/gpt-oss-120b` como respaldo y `qwen/qwen3.8-27b` como segundo respaldo. Sin modelos locales.
-- **Fallback:** ante `429`, timeout, error de red, JSON inválido o respuesta vacía se pasa al siguiente proveedor. Si todos fallan, el bot responde «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**. No hay reintento automático.
+- **Fallback:** ante `429`, timeout, error de red, JSON inválido o respuesta vacía se pasa al siguiente proveedor. Si todos fallan, el bot responde «Ahora mismo no puedo responder esa consulta, pero no te preocupes: usa los botones para explorar destinos o revisar la agenda. 👇» con **Destinos** y **Agenda**. No hay reintento automático ni contacto con el administrador.
 - **Límites:** máximo 4 llamadas simultáneas, timeout de 10 segundos y tope global de 15 RPM. No hay cuota por usuario.
 - **Historial:** memoria efímera de las últimas tres interacciones por chat, solo en RAM. Se borra al reiniciar o cambiar de rol y no se persiste.
-- **Contactar admin:** flujo determinista. El bot pide la consulta (10 a 1.000 caracteres), la encola en `AVISO_SALIDA` para el administrador y confirma al usuario. El administrador puede responder desde el aviso; la respuesta se encola de vuelta al usuario. El botón se oculta para el administrador y cuando no hay administrador configurado.
+- **Sin escalamiento humano:** el asistente no ofrece contacto con el administrador ni crea consultas. Si no puede responder, entrega navegación determinista.
 - **Menú del visitante:** `/start` y `/inicio` muestran una bienvenida con ejemplos y sin teclado inline. Los comandos directos y los menús de prestador y administrador se conservan.
 - **Comandos:** `/solicitudes` muestra las enviadas en los tres roles; `/bandeja` muestra las recibidas en prestador y administrador; `/misolicitudes` se elimina.
 - **Privacidad:** el modelo no recibe identidad ni datos de sesión. No se registran conversaciones completas; solo métricas de proveedor, modelo, latencia, motivo de fallback y cantidad de acciones. La capa gratuita de Gemini puede usar los prompts para mejorar sus productos y debe informarse en la política del bot.
@@ -294,7 +294,6 @@ sequenceDiagram
 ### Configuración
 
 ```text
-CAFETUR_LLM_ACTIVO=true
 CAFETUR_LLM_PROVEEDOR_PRINCIPAL=gemini
 CAFETUR_LLM_MODELO_PRINCIPAL=gemini-3.5-flash-lite
 CAFETUR_LLM_CLAVE_PRINCIPAL=...

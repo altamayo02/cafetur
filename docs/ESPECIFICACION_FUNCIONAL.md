@@ -60,7 +60,6 @@ flowchart LR
 | Explorar municipios, atractivos, establecimientos, rutas y eventos | ✅ | ✅ | ✅ |
 | Consultar ficha, ubicación y datos de contacto | ✅ | ✅ | ✅ |
 | Conversar con el asistente sobre el catálogo | ✅ | ✅ | ✅ |
-| Solicitar contacto con el administrador desde el asistente | ✅ | ✅ | — |
 | Consultar sus solicitudes enviadas | ✅ | ✅ | ✅ |
 | Consultar la bandeja de solicitudes (recibidas en prestador; todas en administrador) | — | ✅ | ✅ |
 | Enviar solicitud de información | ✅ | ✅ | ✅ |
@@ -256,12 +255,10 @@ stateDiagram-v2
 - Las acciones desconocidas o con identificadores inválidos se descartan.
 - Si no queda ninguna acción válida, se agregan **Destinos** y **Agenda**.
 
-**HU-F3 · Fallback y contacto con el administrador**
-- **Dado** que los proveedores del asistente fallan, agotan su cuota o devuelven una salida inválida, **entonces** el bot responde: «El asistente no está disponible en este momento.».
-- Se muestran **Destinos**, **Agenda** y **Contactar admin**; no hay reintento automático.
-- **Contactar admin** inicia un flujo determinista: el usuario escribe su consulta, el bot la envía al administrador y confirma la recepción.
-- El administrador puede responder al usuario desde el aviso recibido.
-- Si no hay administrador configurado, o si el actor es el propio administrador, el botón no aparece.
+**HU-F3 · Fallback del asistente**
+- **Dado** que los proveedores del asistente fallan, agotan su cuota o devuelven una salida inválida, **entonces** el bot responde: «Ahora mismo no puedo responder esa consulta, pero no te preocupes: usa los botones para explorar destinos o revisar la agenda. 👇».
+- Se muestran **Destinos** y **Agenda**; no hay reintento automático ni contacto con el administrador.
+- El asistente no crea consultas ni escalamientos humanos.
 
 **HU-F4 · Menú simplificado del visitante**
 - **Dado** un visitante, **cuando** usa `/start` o `/inicio`, **entonces** recibe una bienvenida con ejemplos y sin teclado inline.
@@ -284,7 +281,7 @@ stateDiagram-v2
 - **Protección de datos:** acceso solo a información autorizada; se recoge la mínima cantidad necesaria.
 - **Asistente:** responde solo con datos públicos del catálogo; no ejecuta escrituras ni inventa información. Las acciones que propone las valida el servidor.
 - **Privacidad del asistente:** no se envía al proveedor del modelo el identificador de Telegram, el nombre ni los datos de sesión. No se registran conversaciones completas.
-- **Indisponibilidad del asistente:** si los proveedores fallan, se ofrece navegación determinista y contacto con el administrador; nunca se deja al usuario sin salida.
+- **Indisponibilidad del asistente:** si los proveedores fallan, se ofrece navegación determinista con Destinos y Agenda; nunca se deja al usuario sin salida.
 
 ## 9. Prevención de duplicados
 
@@ -305,7 +302,7 @@ stateDiagram-v2
 | 6 | Sin cuota por usuario para el asistente; solo límites globales de concurrencia, tiempo y peticiones por minuto. |
 | 7 | El visitante no tiene menú inline; los botones aparecen en la respuesta del asistente. |
 | 8 | `/solicitudes` muestra las enviadas y `/bandeja` las recibidas; `/misolicitudes` se elimina. |
-| 9 | Fallback del asistente sin reintento, con contacto al administrador. |
+| 9 | Fallback del asistente sin reintento, con Destinos y Agenda. |
 
 ## 11. Plan y asuntos abiertos
 

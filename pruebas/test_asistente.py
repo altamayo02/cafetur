@@ -120,7 +120,10 @@ def test_asistente_usa_herramientas_y_valida_acciones(
             assert len(proveedor.llamadas) == 2
             assert proveedor.llamadas[0][1] is not None
             assert proveedor.llamadas[1][1] is None
-            assert any(mensaje.get("role") == "tool" for mensaje in proveedor.llamadas[1][0])
+            assert any(
+                "Datos públicos del catálogo" in (mensaje.get("content") or "")
+                for mensaje in proveedor.llamadas[1][0]
+            )
 
     asyncio.run(caso())
 
