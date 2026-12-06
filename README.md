@@ -15,13 +15,25 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 6 · Reportes, seguridad y respaldos | Validado por el estudiante el 2026-12-05. |
 | 7 · Asistente conversacional | Validado por el estudiante el 2026-12-05. |
 
-El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración. El incremento 7 está en especificación: asistente conversacional con Gemini y Groq, menú simplificado del visitante y renombrado de solicitudes.
+El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración. El asistente conversacional responde mensajes libres con Gemini y Groq; el visitante ya no tiene un menú inline y recibe botones contextuales.
 
 ## Requisitos
 
 - Python 3.12 o superior.
 - Docker y Docker Compose (opcional, solo para PostgreSQL en contenedores).
-- Un token de robot de Telegram (opcional, para probar el robot).
+- Un token de robot de Telegram para probar el robot.
+- Opcional: claves de Gemini y Groq para el asistente; sin ellas se usa el fallback.
+
+## Primeros pasos
+
+1. Instala las dependencias y crea `.env`.
+2. Configura `CAFETUR_TOKEN_TELEGRAM`.
+3. Ejecuta las migraciones y el sembrador.
+4. Inicia uvicorn, el robot y el trabajador.
+5. Envía `/cuenta` al robot, copia tu identificador y guárdalo en `CAFETUR_IDENTIFICADOR_ADMINISTRADOR`; reinicia el robot.
+6. Para Mini Apps nativas, usa un túnel HTTPS y desactiva la identidad de desarrollo.
+
+La guía completa, con Docker, variables, HTTPS y solución de problemas, está en [`docs/GUIA_INICIO.md`](docs/GUIA_INICIO.md).
 
 ## Instalación local
 
@@ -41,9 +53,9 @@ Por defecto se usa SQLite (`cafetur.db`), así que no hace falta instalar Postgr
 .venv\Scripts\python -m cafetur.semilla
 ```
 
-El sembrador inserta 13 publicaciones de ejemplo. Si la base ya tiene municipios, no modifica el catálogo, pero sí agrega las cuentas de demostración si faltan: un prestador aprobado con el hotel asignado y una solicitud pendiente. Los teléfonos, correos e imágenes son ilustrativos.
+El sembrador inserta 13 publicaciones de ejemplo. Si la base ya tiene municipios, no modifica el catálogo, pero sí agrega las cuentas de demostración si faltan: un prestador aprobado con el hotel asignado y una solicitud pendiente. Los teléfonos, correos e imágenes son ilustrativos. Las cuentas de demostración usan identificadores fijos de Telegram (`900000001` y `900000002`) y no sirven para iniciar sesión como esas personas.
 
-También existe el comando `cafetur-sembrar` si el entorno virtual se instaló después de agregar el punto de entrada.
+También existe el comando `cafetur-sembrar` si el entorno virtual se instaló después de agregar el punto de entrada. En Docker, la semilla se ejecuta dentro del contenedor; consulta la [guía de inicio](docs/GUIA_INICIO.md).
 
 ## Servidor
 
@@ -285,7 +297,13 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-El servicio queda en `http://localhost:8000` y aplica las migraciones al arrancar. Compose también inicia el trabajador, que procesa vencimientos y avisos. PostgreSQL sigue siendo el destino de producción; SQLite es solo la vía local cuando Docker no está disponible.
+El servicio queda en `http://localhost:8000` y aplica las migraciones al arrancar. Compose también inicia el trabajador, que procesa vencimientos y avisos, pero **no inicia el robot ni ejecuta la semilla**. Para completar la puesta en marcha:
+
+```powershell
+docker compose exec aplicacion python -m cafetur.semilla
+```
+
+Para el robot, usa el webhook con una URL HTTPS o ejecuta `cafetur-robot` en el host apuntando a PostgreSQL. No ejecutes sondeo y webhook al mismo tiempo. PostgreSQL sigue siendo el destino de producción; SQLite es solo la vía local cuando Docker no está disponible. Los detalles están en la [guía de inicio](docs/GUIA_INICIO.md).
 
 ## Estructura
 
@@ -327,6 +345,7 @@ docs/                 Especificaciones, decisiones y plan
 - [Especificación técnica](docs/ESPECIFICACION_TECNICA.md)
 - [Modelo de datos](docs/MODELO_DE_DATOS.md)
 - [Decisiones de arquitectura](docs/DECISIONES_ARQUITECTURA.md)
+- [Guía de inicio](docs/GUIA_INICIO.md)
 - [Plan de desarrollo](docs/PLAN_DESARROLLO.md)
 - [Guion de demostración](docs/GUION_DEMOSTRACION.md)
 - [Evidencias de agentes](docs/AGENTES.md)
