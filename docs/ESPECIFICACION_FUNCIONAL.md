@@ -248,12 +248,14 @@ stateDiagram-v2
 - La respuesta es breve, útil y no inventa lugares, horarios, contactos, precios ni disponibilidad.
 - Si la consulta es ambigua, el asistente pide una aclaración.
 - Si no hay datos suficientes, ofrece búsqueda, destinos o agenda.
+- Cuando una búsqueda no devuelve resultados, no afirma que no hay publicaciones registradas: decide si ofrece **Mis Solicitudes**, **Solicitar cuenta**, **Destinos**, **Agenda** o si pide una aclaración.
 
 **HU-F2 · Botones contextuales**
 - **Dado** un mensaje libre, **cuando** el asistente responde, **entonces** puede proponer entre una y cuatro acciones.
 - El servidor valida el tipo y el identificador antes de construir los botones.
 - Las acciones desconocidas o con identificadores inválidos se descartan.
 - Si no queda ninguna acción válida, se agregan **Destinos** y **Agenda**.
+- Cuando hay varias publicaciones, cada botón incluye el nombre y el municipio para diferenciarse.
 
 **HU-F3 · Fallback del asistente**
 - **Dado** que los proveedores del asistente fallan, agotan su cuota o devuelven una salida inválida, **entonces** el bot responde: «Ahora mismo no puedo responder esa consulta, pero no te preocupes: usa los botones para explorar destinos o revisar la agenda. 👇».

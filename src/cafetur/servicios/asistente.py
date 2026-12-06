@@ -215,6 +215,11 @@ Devuelve únicamente un objeto JSON con esta forma:
 
 Tipos permitidos: ver_publicacion, ver_mapa, ver_galeria, ver_municipio, ver_eventos,
 mis_solicitudes, solicitar_prestador, destinos, agenda.
+
+Significado de las acciones:
+- mis_solicitudes: consultar las solicitudes enviadas por el usuario.
+- solicitar_prestador: iniciar la solicitud de cuenta de prestador.
+- destinos y agenda: navegar el catálogo.
 Si no propones acciones, usa una lista vacía."""
 
 
@@ -231,6 +236,17 @@ def _tokens(texto: str) -> list[str]:
         for palabra in normalizar_texto(texto).split()
         if len(palabra) >= 3 and palabra not in PALABRAS_VACIAS
     ]
+
+
+def _hay_sin_resultados(contexto: dict[str, Any]) -> bool:
+    return any(
+        isinstance(valor, dict) and valor.get("sin_resultados") for valor in contexto.values()
+    )
+
+
+def _etiqueta_publicacion(nombre: str, municipio: str | None) -> str:
+    base = f"{nombre} · {municipio}" if municipio else nombre
+    return _recortar(base, 55)
 
 
 def _resumen(publicacion: Any) -> dict[str, Any]:
@@ -395,8 +411,23 @@ class Asistente:
             "JSON, sin texto adicional y sin otras claves:\n"
             '{"respuesta": "texto breve en español", '
             '"acciones": [{"tipo": "ver_publicacion", "id": 12}]}\n'
-            "No uses las claves municipio, atractivos_turisticos, gastronomia ni eventos."
+            "No uses las claves municipio, atractivos_turisticos, gastronomia ni eventos.\n\n"
+            "Acciones de navegación disponibles:\n"
+            "- mis_solicitudes: estado de las solicitudes enviadas por el usuario.\n"
+            "- solicitar_prestador: cuenta de prestador para ofrecer servicios.\n"
+            "- destinos y agenda: navegación general.\n"
+            "- ver_eventos: próximos eventos.\n"
+            "Si la consulta trata sobre las solicitudes del usuario o su cuenta de "
+            "prestador, ofrece la acción correspondiente aunque no haya publicaciones."
         )
+        if _hay_sin_resultados(contexto):
+            instruccion += (
+                "\n\nLa búsqueda no devolvió resultados. No respondas «no hay "
+                "publicaciones registradas» ni «no encontré publicaciones». "
+                "Si la consulta es sobre solicitudes personales o cuenta de prestador, "
+                "ofrece mis_solicitudes o solicitar_prestador. Si no, ofrece destinos "
+                "y agenda o pide una aclaración."
+            )
         mensajes: list[dict[str, Any]] = [
             {"role": "system", "content": SISTEMA},
             {"role": "user", "content": texto},
@@ -486,11 +517,19 @@ class Asistente:
                     for token in tokens
                 )
             ]
-        return {
-            "resultados": [
-                _resumen(publicacion) for publicacion in publicaciones[:MAXIMO_RESULTADOS]
-            ]
-        }
+        resultados = [_resumen(publicacion) for publicacion in publicaciones[:MAXIMO_RESULTADOS]]
+        if not resultados:
+            return {
+                "resultados": [],
+                "sin_resultados": True,
+                "nota": (
+                    "No hubo publicaciones que coincidan con la búsqueda. "
+                    "No afirmes que no hay publicaciones registradas; interpreta la "
+                    "intención del usuario y decide si ofreces mis_solicitudes, "
+                    "solicitar_prestador, destinos, agenda o una aclaración."
+                ),
+            }
+        return {"resultados": resultados}
 
     async def _obtener_publicacion(
         self,
@@ -532,6 +571,13 @@ class Asistente:
             eventos = [
                 evento for evento in eventos if normalizar_texto(evento.municipio) == objetivo
             ]
+        seleccionados = eventos[:MAXIMO_RESULTADOS]
+        if not seleccionados:
+            return {
+                "eventos": [],
+                "sin_resultados": True,
+                "nota": "No hay eventos próximos para esa consulta.",
+            }
         return {
             "eventos": [
                 {
@@ -542,7 +588,7 @@ class Asistente:
                     "fecha_fin": evento.fecha_fin.isoformat() if evento.fecha_fin else None,
                     "lugar": evento.lugar,
                 }
-                for evento in eventos[:MAXIMO_RESULTADOS]
+                for evento in seleccionados
             ]
         }
 
@@ -620,21 +666,26 @@ class Asistente:
             if tipo not in ACCIONES_PERMITIDAS:
                 continue
             identificador = accion.id
+            etiqueta: str | None = None
             if tipo in ACCIONES_CON_PUBLICACION:
                 if identificador is None:
                     continue
-                if await catalogo.obtener_publicacion(sesion, identificador) is None:
+                publicacion = await catalogo.obtener_publicacion(sesion, identificador)
+                if publicacion is None:
                     continue
+                etiqueta = _etiqueta_publicacion(publicacion.nombre, publicacion.municipio)
             elif tipo == "ver_municipio":
                 if identificador is None:
                     continue
-                if await catalogo.obtener_municipio(sesion, identificador) is None:
+                municipio = await catalogo.obtener_municipio(sesion, identificador)
+                if municipio is None:
                     continue
+                etiqueta = _recortar(municipio.nombre, 55)
             clave = (tipo, identificador)
             if clave in vistos:
                 continue
             vistos.add(clave)
-            resultado.append(AccionAsistente(tipo=tipo, id=identificador))
+            resultado.append(AccionAsistente(tipo=tipo, id=identificador, etiqueta=etiqueta))
             if len(resultado) >= MAXIMO_ACCIONES:
                 break
         if not resultado:

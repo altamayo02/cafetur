@@ -254,6 +254,8 @@ El asistente responde mensajes libres en español con datos públicos del catál
 - **Límites:** sin cuota por usuario; solo concurrencia, timeout y peticiones por minuto globales.
 - **Privacidad:** el modelo no recibe el identificador de Telegram ni `initData`; no se registran conversaciones completas.
 - **Menú del visitante:** `/start` y `/inicio` sin teclado inline, con ejemplos de consulta.
+- **Resultados vacíos:** si una búsqueda no encuentra publicaciones, el modelo ve el vacío y decide si ofrece **Mis Solicitudes**, **Solicitar cuenta**, **Destinos**, **Agenda** o una aclaración. No afirma que no hay publicaciones registradas.
+- **Botones diferenciados:** las publicaciones muestran su nombre y municipio, por ejemplo `📄 Recinto del Pensamiento · Manizales`.
 - **Solicitudes:** `/solicitudes` para las enviadas y `/bandeja` para las recibidas; `/misolicitudes` se elimina.
 - **Sin escalamiento humano:** el asistente no ofrece contacto con el administrador ni crea consultas.
 
@@ -274,7 +276,7 @@ Si no hay claves, el robot responde con el fallback y los botones de navegación
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram ni a los proveedores de modelos. La suite cubre 127 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, asistente con proveedores simulados, fallback amigable, cabeceras de seguridad y límites de solicitudes abiertas.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram ni a los proveedores de modelos. La suite cubre 128 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, asistente con proveedores simulados, fallback amigable, cabeceras de seguridad y límites de solicitudes abiertas.
 
 ## Contenedores
 

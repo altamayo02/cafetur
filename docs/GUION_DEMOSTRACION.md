@@ -92,8 +92,9 @@ flowchart LR
 2. Verifica que la respuesta use datos del catálogo y ofrezca botones como **Ver ficha** o **Ver mapa**.
 3. Prueba una consulta ambigua, por ejemplo «Quiero ir a un lugar bonito», y confirma que pide aclaración.
 4. Prueba una consulta fuera de alcance y confirma que redirige a destinos o agenda sin inventar datos.
-5. Pregunta «¿Cómo va mi solicitud?» y abre **Mis Solicitudes**.
-6. Si es posible, simula el fallo de los proveedores y confirma el mensaje «Ahora mismo no puedo responder esa consulta…» con **Destinos** y **Agenda**. Verifica que no aparece **Contactar admin**.
+5. Pregunta «¿Cómo va mi solicitud?» y confirma que ofrece **Mis Solicitudes** sin decir que no hay publicaciones.
+6. Abre una respuesta con varias publicaciones y verifica que cada botón incluye un nombre distinto.
+7. Si es posible, simula el fallo de los proveedores y confirma el mensaje «Ahora mismo no puedo responder esa consulta…» con **Destinos** y **Agenda**. Verifica que no aparece **Contactar admin**.
 
 ## 4. Respaldos
 

@@ -52,34 +52,38 @@ def teclado_acciones(
     for accion in acciones:
         tipo = accion.tipo
         if tipo == "ver_publicacion" and accion.id is not None:
+            texto = f"📄 {accion.etiqueta}" if accion.etiqueta else "📄 Ver ficha"
             filas.append(
                 [
                     InlineKeyboardButton(
-                        text="📄 Ver ficha",
+                        text=texto,
                         callback_data=f"publicacion:{accion.id}",
                     )
                 ]
             )
         elif tipo == "ver_municipio" and accion.id is not None:
+            texto = f"📍 {accion.etiqueta}" if accion.etiqueta else "📍 Ver municipio"
             filas.append(
                 [
                     InlineKeyboardButton(
-                        text="📍 Ver municipio",
+                        text=texto,
                         callback_data=f"municipio:{accion.id}",
                     )
                 ]
             )
         elif tipo == "ver_mapa" and accion.id is not None:
+            texto = f"🗺️ {accion.etiqueta}" if accion.etiqueta else "🗺️ Ver mapa"
             boton = boton_mini(
-                "🗺️ Ver mapa",
+                texto,
                 config.url_publica,
                 f"mapa.html?id={accion.id}",
             )
             if boton is not None:
                 filas.append([boton])
         elif tipo == "ver_galeria" and accion.id is not None:
+            texto = f"🖼️ {accion.etiqueta}" if accion.etiqueta else "🖼️ Ver galería"
             boton = boton_mini(
-                "🖼️ Ver galería",
+                texto,
                 config.url_publica,
                 f"galeria.html?id={accion.id}",
             )

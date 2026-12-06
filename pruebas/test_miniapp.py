@@ -184,27 +184,37 @@ def test_paginas_estaticas_de_miniapp(cliente_miniapp: TestClient) -> None:
 def test_teclado_acciones_del_asistente() -> None:
     from cafetur.configuracion import Configuracion
 
+    etiqueta = "Recinto del Pensamiento · Manizales"
     acciones = [
-        AccionAsistente(tipo="ver_publicacion", id=12),
-        AccionAsistente(tipo="ver_mapa", id=12),
+        AccionAsistente(tipo="ver_publicacion", id=12, etiqueta=etiqueta),
+        AccionAsistente(tipo="ver_mapa", id=12, etiqueta=etiqueta),
     ]
     config = Configuracion(url_publica="https://cafetur.test")
     teclado = teclado_acciones(config, acciones)
     assert teclado is not None
     callbacks = {boton.callback_data for fila in teclado.inline_keyboard for boton in fila}
     assert "publicacion:12" in callbacks
-    web_apps = {
-        boton.web_app.url
-        for fila in teclado.inline_keyboard
-        for boton in fila
-        if boton.web_app is not None
-    }
+    botones = [boton for fila in teclado.inline_keyboard for boton in fila]
+    assert any("Recinto del Pensamiento" in (boton.text or "") for boton in botones)
+    web_apps = {boton.web_app.url for boton in botones if boton.web_app is not None}
     assert "https://cafetur.test/mini/mapa.html?id=12" in web_apps
+    assert any(
+        "Recinto del Pensamiento" in (boton.text or "") for boton in botones if boton.web_app
+    )
 
     local = Configuracion(url_publica="http://localhost:8000")
     teclado_local = teclado_acciones(local, acciones)
     assert teclado_local is not None
     assert all(boton.web_app is None for fila in teclado_local.inline_keyboard for boton in fila)
+
+    sin_nombre = teclado_acciones(
+        config,
+        [AccionAsistente(tipo="ver_publicacion", id=12)],
+    )
+    assert sin_nombre is not None
+    assert any(
+        boton.text == "📄 Ver ficha" for fila in sin_nombre.inline_keyboard for boton in fila
+    )
 
 
 def test_teclado_reportes_abre_mini_app_segun_url() -> None:
