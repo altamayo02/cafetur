@@ -288,7 +288,7 @@ Si no hay claves, el robot responde con el fallback y los botones de navegación
 .venv\Scripts\ruff format --check src pruebas
 ```
 
-Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram ni a los proveedores de modelos. La suite cubre 128 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, asistente con proveedores simulados, fallback amigable, cabeceras de seguridad y límites de solicitudes abiertas.
+Las pruebas usan una base SQLite temporal por caso y no llaman a Telegram ni a los proveedores de modelos. La suite cubre 128 casos, incluidos radicado, vencimiento, respuesta de información, bandeja de salida, compuerta de roles, autosolicitudes de desarrollo, `initData`, mini aplicaciones, validación de sus URLs, reportes operativos, reporte visual, asistente con proveedores simulados, fallback amigable, cabeceras de seguridad y límites de solicitudes abiertas. El detalle está en [`docs/PRUEBAS.md`](docs/PRUEBAS.md).
 
 ## Contenedores
 
@@ -346,6 +346,7 @@ docs/                 Especificaciones, decisiones y plan
 - [Modelo de datos](docs/MODELO_DE_DATOS.md)
 - [Decisiones de arquitectura](docs/DECISIONES_ARQUITECTURA.md)
 - [Guía de inicio](docs/GUIA_INICIO.md)
+- [Plan y evidencias de pruebas](docs/PRUEBAS.md)
 - [Plan de desarrollo](docs/PLAN_DESARROLLO.md)
 - [Guion de demostración](docs/GUION_DEMOSTRACION.md)
 - [Evidencias de agentes](docs/AGENTES.md)

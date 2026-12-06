@@ -75,7 +75,7 @@ Ni demasiados documentos, ni documentos demasiado largos. El criterio es que un 
 | 4 | Solicitudes de información y reserva, radicado, bandeja de salida, vencimiento y autoaceptación. | El visitante solicita y el prestador responde. | Máquina de estados y vencimiento probados. |
 | 5 | Galería, mapa con OpenStreetMap y formularios largos. | Experiencia visual dentro de Telegram. | Validación de `initData` y atribución del mapa. |
 | 6 | Reportes, seguridad, respaldos, documentación y guion de demostración. | Paquete final listo para evaluar. | Revisión de seguridad y demostración completa. |
-| 7 | Asistente conversacional, menú simplificado del visitante y renombrado de solicitudes. | El visitante escribe y recibe respuestas y botones relevantes. | Asistente, fallback, contacto con administrador y comandos probados. |
+| 7 | Asistente conversacional, menú simplificado del visitante y renombrado de solicitudes. | El visitante escribe y recibe respuestas y botones relevantes. | Asistente, fallback con Destinos y Agenda, etiquetas y comandos probados. |
 
 ```mermaid
 flowchart LR
@@ -129,11 +129,11 @@ Registro único de asuntos pendientes de decisión.
 
 | N.º | Asunto | Tipo | Origen | Estado | Responsable | Decisión |
 |---|---|---|---|---|---|---|
-| 1 | ¿Autoaceptación configurable por publicación o solo por cuenta? | Funcional | Especificación funcional | Abierto | — | — |
-| 2 | ¿Qué mapa alternativo se usa cuando la mini aplicación no está disponible? | Técnica | Especificación funcional y técnica | Abierto | — | — |
-| 3 | ¿Se permite más de una imagen principal por publicación? | Funcional | Especificación funcional | Abierto | — | — |
-| 4 | ¿Se añaden notificaciones por correo en algún momento? | Técnica | Especificación técnica | Abierto | — | — |
-| 5 | ¿Qué proveedor de almacenamiento de imágenes se adopta? | Técnica | Especificación técnica | Abierto | — | — |
+| 1 | ¿Autoaceptación configurable por publicación o solo por cuenta? | Funcional | Especificación funcional | Descartado | Agente de especificación | Se mantiene por cuenta con `PRESTADOR.confianza`; no se implementa por publicación (2026-12-05). |
+| 2 | ¿Qué mapa alternativo se usa cuando la mini aplicación no está disponible? | Técnica | Especificación funcional y técnica | Resuelto | Agente de especificación | Enlace de respaldo a OpenStreetMap y, si aplica, la aplicación de mapas del dispositivo; no se adopta otro proveedor (2026-12-05). |
+| 3 | ¿Se permite más de una imagen principal por publicación? | Funcional | Especificación funcional | Descartado | Agente de especificación | Se mantiene una sola imagen principal (2026-12-05). |
+| 4 | ¿Se añaden notificaciones por correo en algún momento? | Técnica | Especificación técnica | Descartado | Agente de especificación | Solo Telegram en el alcance actual (2026-12-05). |
+| 5 | ¿Qué proveedor de almacenamiento de imágenes se adopta? | Técnica | Especificación técnica | Resuelto | Agente de especificación | Disco local con adaptador (DA-08); S3 queda como evolución (2026-12-05). |
 | 6 | ¿Cuál es la estrategia de respaldo y restauración? | Técnica | Especificación técnica | Resuelto | Agente de codificación | DA-13: `cafetur-respaldo` con `pg_dump`/copia SQLite, medios y manifiesto; restauración documentada (2026-12-05). |
 | 7 | ¿Qué proveedor y modelos usa el asistente conversacional? | Técnica | Especificación funcional y técnica | Resuelto | Agente de especificación | DA-14: Gemini `gemini-3.5-flash-lite` principal; Groq `openai/gpt-oss-120b` y `qwen/qwen3.8-27b` de respaldo; sin modelos locales (2026-12-05). |
 
