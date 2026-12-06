@@ -15,6 +15,8 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 6 · Reportes, seguridad y respaldos | Validado por el estudiante el 2026-12-05. |
 | 7 · Asistente conversacional | Validado por el estudiante el 2026-12-05. |
 
+Los siete incrementos y los entregables de [`NEGOCIO.md`](docs/NEGOCIO.md) están completos y validados. La evidencia final está en [`AGENTES.md`](docs/AGENTES.md) y el detalle de pruebas en [`PRUEBAS.md`](docs/PRUEBAS.md).
+
 El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración. El asistente conversacional responde mensajes libres con Gemini y Groq; el visitante ya no tiene un menú inline y recibe botones contextuales.
 
 ## Requisitos
