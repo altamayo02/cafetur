@@ -34,11 +34,24 @@ CAFETUR_URL_PUBLICA=https://tu-subdominio.example
 CAFETUR_PERMITIR_INIT_DATA_DEV=false
 ```
 
+Para el asistente conversacional, completa en `.env` las claves de Gemini y Groq:
+
+```text
+CAFETUR_LLM_ACTIVO=true
+CAFETUR_LLM_PROVEEDOR_PRINCIPAL=gemini
+CAFETUR_LLM_MODELO_PRINCIPAL=gemini-3.5-flash-lite
+CAFETUR_LLM_CLAVE_PRINCIPAL=...
+CAFETUR_LLM_PROVEEDOR_RESPALDO=groq
+CAFETUR_LLM_MODELO_RESPALDO=openai/gpt-oss-120b
+CAFETUR_LLM_CLAVE_RESPALDO=...
+CAFETUR_LLM_MODELO_RESPALDO_2=qwen/qwen3.8-27b
+```
+
 ## 3. Flujo de demostración
 
 ```mermaid
 flowchart LR
-    A[Visitante explora] --> B[Prestador solicita cuenta]
+    A[Visitante conversa con el asistente] --> B[Prestador solicita cuenta]
     B --> C[Administrador aprueba]
     C --> D[Prestador publica]
     D --> E[Administrador modera]
@@ -49,12 +62,12 @@ flowchart LR
 
 ### 3.1 Visitante (5 minutos)
 
-1. Abre el robot y usa `/destinos`.
-2. Elige un municipio y navega atractivos, establecimientos, rutas y eventos.
+1. Abre `/start` y confirma que no hay menú inline: solo la bienvenida con ejemplos.
+2. Escribe «¿Qué hacer en Salento?» y revisa la respuesta y los botones contextuales.
 3. Abre una ficha y revisa descripción, horarios, dirección, contactos e imagen.
 4. Abre **Galería** y **Ver mapa**; confirma que se abren como Mini Apps nativas y que el mapa muestra una sola atribución de OpenStreetMap.
 5. En una ficha con prestador, usa **Pedir información** o **Reservar**.
-6. Recibe el radicado `CAF-AAAA-NNNNNN` y consúltalo en `/misolicitudes`.
+6. Recibe el radicado `CAF-AAAA-NNNNNN` y consúltalo en `/solicitudes`.
 
 ### 3.2 Prestador (5 minutos)
 
@@ -68,8 +81,20 @@ flowchart LR
 1. Usa `/pendientes` y aprueba o rechaza la cuenta del prestador.
 2. Usa `/moderar` y aprueba o rechaza la publicación.
 3. Usa `/autoaceptadas` para moderar reservas autoaceptadas.
-4. Usa `/solicitudes` para consultar todas las solicitudes.
-5. Usa `/reportes`, abre **📊 Reporte visual** y cambia el periodo entre 7, 30 y 90 días.
+4. Usa `/bandeja` para consultar todas las solicitudes.
+5. Usa `/solicitudes` para ver las solicitudes que enviaste.
+6. Usa `/reportes`, abre **📊 Reporte visual** y cambia el periodo entre 7, 30 y 90 días.
+
+### 3.4 Asistente conversacional (5 minutos)
+
+1. Envía una consulta libre, por ejemplo «¿Qué hacer en Salento?».
+2. Verifica que la respuesta use datos del catálogo y ofrezca botones como **Ver ficha** o **Ver mapa**.
+3. Prueba una consulta ambigua, por ejemplo «Quiero ir a un lugar bonito», y confirma que pide aclaración.
+4. Prueba una consulta fuera de alcance y confirma que redirige a destinos o agenda sin inventar datos.
+5. Pregunta «¿Cómo va mi solicitud?» y abre **Mis Solicitudes**.
+6. Si es posible, simula el fallo de los proveedores y confirma el mensaje «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**.
+7. Pulsa **Contactar admin**, envía una consulta y confirma la recepción.
+8. Desde el administrador, responde el aviso y verifica que el usuario recibe la respuesta.
 
 ## 4. Respaldos
 
@@ -99,7 +124,10 @@ Para restaurar en desarrollo:
 - Las Mini Apps solo pueden incrustarse desde Telegram, nunca desde terceros.
 - `/api/v1/dev/init-data` solo existe en desarrollo y se desactiva con `CAFETUR_PERMITIR_INIT_DATA_DEV=false`.
 - Se limita a 10 el número de solicitudes abiertas por usuario para evitar abuso.
-- Los secretos viven en `.env`, fuera del repositorio.
+- El asistente no recibe el identificador de Telegram ni `initData`; solo el texto y el contexto público del catálogo.
+- Las acciones del asistente se validan contra una lista permitida y los identificadores se comprueban en la base de datos.
+- El asistente no ejecuta escrituras y su fallback no deja al usuario sin salida.
+- Los secretos, incluidas las claves de Gemini y Groq, viven en `.env`, fuera del repositorio.
 
 ## 6. Cierre
 

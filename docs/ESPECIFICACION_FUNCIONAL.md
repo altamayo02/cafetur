@@ -22,14 +22,17 @@ Definir el comportamiento verificable de Cafetur: actores, permisos, estados, hi
 | user | usuario |
 | admin | administrador |
 | booking engine | motor de reservas |
+| LLM / large language model | modelo de lenguaje |
+| prompt | instrucción |
+| fallback | respaldo |
 
 Regla de idioma: documentación, interfaz, mensajes y código en español. En código, nombres de variables, funciones, tablas, rutas y textos en español, sin abreviaturas anglicistas.
 
 ## 3. Alcance
 
-**En alcance (primer incremento):** consulta del catálogo, fichas de detalle, solicitudes de información y de reserva, registro y validación de prestadores, administración del catálogo y reportes básicos.
+**En alcance:** consulta del catálogo, fichas de detalle, solicitudes de información y de reserva, registro y validación de prestadores, administración del catálogo, reportes básicos y asistente conversacional sobre el catálogo.
 
-**Fuera de alcance inicial:** motor de reservas con disponibilidad en tiempo real, pagos en línea, administración hotelera, aplicación móvil independiente y multidióma.
+**Fuera de alcance inicial:** motor de reservas con disponibilidad en tiempo real, pagos en línea, administración hotelera, aplicación móvil independiente, multilenguaje, reservas o pagos gestionados por el asistente, voz e imágenes en el asistente, memoria persistente y búsqueda web.
 
 ## 4. Actores y roles
 
@@ -37,6 +40,7 @@ Regla de idioma: documentación, interfaz, mensajes y código en español. En c�
 flowchart LR
     V([Visitante]) --> C[Consultar catálogo]
     V --> S[Enviar solicitud]
+    V --> AS[Conversar con el asistente]
     P([Prestador]) --> G[Gestionar sus publicaciones]
     P --> R[Atender solicitudes]
     A([Administrador]) --> M[Moderar y validar]
@@ -45,7 +49,7 @@ flowchart LR
     G -. requiere .-> M
 ```
 
-- **Visitante:** explora el catálogo, consulta fichas y envía solicitudes.
+- **Visitante:** explora el catálogo, consulta fichas, envía solicitudes y conversa con el asistente para descubrir el catálogo.
 - **Prestador:** operador aprobado que publica y mantiene sus propios registros, sujetos a validación.
 - **Administrador:** gestiona municipios, categorías, publicaciones, cuentas, solicitudes y reportes.
 
@@ -55,6 +59,10 @@ flowchart LR
 |---|:--:|:--:|:--:|
 | Explorar municipios, atractivos, establecimientos, rutas y eventos | ✅ | ✅ | ✅ |
 | Consultar ficha, ubicación y datos de contacto | ✅ | ✅ | ✅ |
+| Conversar con el asistente sobre el catálogo | ✅ | ✅ | ✅ |
+| Solicitar contacto con el administrador desde el asistente | ✅ | ✅ | — |
+| Consultar sus solicitudes enviadas | ✅ | ✅ | ✅ |
+| Consultar la bandeja de solicitudes (recibidas en prestador; todas en administrador) | — | ✅ | ✅ |
 | Enviar solicitud de información | ✅ | ✅ | ✅ |
 | Enviar solicitud de reserva | ✅ | ✅ | ✅ |
 | Solicitar cuenta de prestador | ✅ | — | ✅ |
@@ -66,7 +74,6 @@ flowchart LR
 | Gestionar usuarios y roles | — | — | ✅ |
 | Atender solicitudes de reserva propias | — | ✅ | ✅ |
 | Moderar solicitudes autoaceptadas | — | — | ✅ |
-| Consultar todas las solicitudes | — | — | ✅ |
 | Consultar reportes operativos | — | — | ✅ |
 
 Toda autorización se valida en el servidor; la interfaz nunca es la única barrera. El prestador solo accede a registros de su propiedad.
@@ -235,6 +242,39 @@ stateDiagram-v2
 **HU-E3 · Formulario largo**
 - **Cuando** el registro requiere muchos campos, **entonces** se ofrece una mini aplicación con formulario por pasos, con validación en el servidor y confirmación final.
 
+### Épica F — Asistente conversacional
+
+**HU-F1 · Consulta libre al asistente**
+- **Dado** un usuario en chat privado, **cuando** envía un mensaje libre sobre turismo en el Eje Cafetero, **entonces** el asistente responde en español con datos del catálogo.
+- La respuesta es breve, útil y no inventa lugares, horarios, contactos, precios ni disponibilidad.
+- Si la consulta es ambigua, el asistente pide una aclaración.
+- Si no hay datos suficientes, ofrece búsqueda, destinos o agenda.
+
+**HU-F2 · Botones contextuales**
+- **Dado** un mensaje libre, **cuando** el asistente responde, **entonces** puede proponer entre una y cuatro acciones.
+- El servidor valida el tipo y el identificador antes de construir los botones.
+- Las acciones desconocidas o con identificadores inválidos se descartan.
+- Si no queda ninguna acción válida, se agregan **Destinos** y **Agenda**.
+
+**HU-F3 · Fallback y contacto con el administrador**
+- **Dado** que los proveedores del asistente fallan, agotan su cuota o devuelven una salida inválida, **entonces** el bot responde: «El asistente no está disponible en este momento.».
+- Se muestran **Destinos**, **Agenda** y **Contactar admin**; no hay reintento automático.
+- **Contactar admin** inicia un flujo determinista: el usuario escribe su consulta, el bot la envía al administrador y confirma la recepción.
+- El administrador puede responder al usuario desde el aviso recibido.
+- Si no hay administrador configurado, o si el actor es el propio administrador, el botón no aparece.
+
+**HU-F4 · Menú simplificado del visitante**
+- **Dado** un visitante, **cuando** usa `/start` o `/inicio`, **entonces** recibe una bienvenida con ejemplos y sin teclado inline.
+- Los comandos directos siguen disponibles.
+- Prestador y administrador conservan sus menús operativos.
+- El asistente ofrece botones contextuales como **Mis Solicitudes**, **Solicitar cuenta** o **Ver ficha**.
+
+**HU-F5 · Renombrado de solicitudes**
+- **`/solicitudes`** muestra siempre las solicitudes enviadas por el actor, en los tres roles.
+- **`/bandeja`** muestra las recibidas: en el prestador, las de sus publicaciones; en el administrador, todas las de la plataforma.
+- **`/misolicitudes`** desaparece.
+- El botón conserva el texto **«Mis Solicitudes»**.
+
 ## 8. Reglas de negocio transversales
 
 - **Validación de datos:** campos obligatorios, formatos y rangos verificados en el servidor.
@@ -242,6 +282,9 @@ stateDiagram-v2
 - **Trazabilidad:** se registran fecha, responsable y estado en cada cambio relevante.
 - **Manejo de errores:** mensajes claros en español; toda cancelación deja el estado consistente.
 - **Protección de datos:** acceso solo a información autorizada; se recoge la mínima cantidad necesaria.
+- **Asistente:** responde solo con datos públicos del catálogo; no ejecuta escrituras ni inventa información. Las acciones que propone las valida el servidor.
+- **Privacidad del asistente:** no se envía al proveedor del modelo el identificador de Telegram, el nombre ni los datos de sesión. No se registran conversaciones completas.
+- **Indisponibilidad del asistente:** si los proveedores fallan, se ofrece navegación determinista y contacto con el administrador; nunca se deja al usuario sin salida.
 
 ## 9. Prevención de duplicados
 
@@ -258,6 +301,11 @@ stateDiagram-v2
 | 2 | Vencimiento de solicitudes: 48 horas antes de la fecha pedida. |
 | 3 | Una cuenta por prestador, varias publicaciones bajo ella. |
 | 4 | Enlace de mapa obligatorio + mapa en mini aplicación con OpenStreetMap; atribución e identificación; autoalojar o proveedor si crece. |
+| 5 | Asistente conversacional con Gemini como proveedor principal y Groq como respaldo; sin modelos locales (DA-14). |
+| 6 | Sin cuota por usuario para el asistente; solo límites globales de concurrencia, tiempo y peticiones por minuto. |
+| 7 | El visitante no tiene menú inline; los botones aparecen en la respuesta del asistente. |
+| 8 | `/solicitudes` muestra las enviadas y `/bandeja` las recibidas; `/misolicitudes` se elimina. |
+| 9 | Fallback del asistente sin reintento, con contacto al administrador. |
 
 ## 11. Plan y asuntos abiertos
 

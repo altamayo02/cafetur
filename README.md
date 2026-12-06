@@ -13,8 +13,9 @@ Plataforma de promoción, consulta y descubrimiento de destinos, atractivos, est
 | 4 · Solicitudes, radicado y avisos | Validado por el estudiante el 2026-12-05. |
 | 5 · Galería, mapa y formulario largo | Validado por el estudiante el 2026-12-05. |
 | 6 · Reportes, seguridad y respaldos | Validado por el estudiante el 2026-12-05. |
+| 7 · Asistente conversacional | En especificación el 2026-12-05. |
 
-El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración.
+El catálogo incluye municipios, categorías, publicaciones publicadas, fichas de detalle, agenda de eventos y exploración desde el robot. Los prestadores aprobados ya pueden registrar sus publicaciones, cargar imágenes y enviarlas a revisión; el administrador las aprueba, rechaza o archiva desde el robot. Los visitantes pueden enviar solicitudes de información y de reserva, recibir un radicado y hacer seguimiento; el prestador las atiende y el administrador modera las autoaceptaciones. Las mini aplicaciones agregan galería navegable, mapa interactivo con OpenStreetMap y formulario largo de publicación. El administrador consulta reportes operativos por periodo; el proyecto incluye cabeceras de seguridad, respaldos locales y un guion de demostración. El incremento 7 está en especificación: asistente conversacional con Gemini y Groq, menú simplificado del visitante y renombrado de solicitudes.
 
 ## Requisitos
 
@@ -139,6 +140,8 @@ Comandos y acciones:
 | `/ayuda` | Lista de comandos según el rol. |
 | `/salud` | Confirma que el robot está operativo. |
 
+> **Incremento 7 en especificación:** `/solicitudes` pasará a mostrar las enviadas en todos los roles, `/bandeja` las recibidas del prestador o todas las del administrador, y `/misolicitudes` se eliminará. La tabla anterior describe el comportamiento actual, todavía no el del incremento 7.
+
 Las fichas muestran descripción, horarios o servicios cuando existen, dirección, enlace a OpenStreetMap, contactos e imagen si la publicación tiene una URL válida. Las imágenes guardadas localmente se envían con `FSInputFile` desde el directorio configurado en `CAFETUR_DIRECTORIO_MEDIOS` (por defecto `./medios`) y se publican en `/medios`.
 
 El flujo de prestador valida el nombre del negocio (único por municipio, normalizado), avisa al administrador y le permite aprobar o rechazar con motivo. El solicitante recibe el resultado por el mismo robot. Toda la autorización se evalúa en el servidor con la matriz de permisos.
@@ -242,6 +245,19 @@ Para restaurar: detén servidor y robot, reemplaza la base por el archivo del re
 - `/api/v1/dev/init-data` solo existe en desarrollo y se desactiva con `CAFETUR_PERMITIR_INIT_DATA_DEV=false`.
 - Cada usuario puede tener como máximo 10 solicitudes abiertas para evitar abuso.
 - Los secretos viven en `.env`, fuera del repositorio.
+
+## Asistente conversacional (incremento 7 en especificación)
+
+El incremento 7 agregará un asistente para mensajes libres en español. Responderá con datos públicos del catálogo y botones contextuales, sin inventar información ni ejecutar escrituras. Los comandos, botones y flujos activos seguirán siendo deterministas y no llamarán al modelo.
+
+- **Proveedores:** Gemini `gemini-3.5-flash-lite` como principal; Groq `openai/gpt-oss-120b` y `qwen/qwen3.8-27b` como respaldos.
+- **Fallback:** «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**.
+- **Límites:** sin cuota por usuario; solo concurrencia, timeout y peticiones por minuto globales.
+- **Privacidad:** el modelo no recibe el identificador de Telegram ni `initData`; no se registran conversaciones completas.
+- **Menú del visitante:** `/start` y `/inicio` sin teclado inline, con ejemplos de consulta.
+- **Solicitudes:** `/solicitudes` para las enviadas y `/bandeja` para las recibidas; `/misolicitudes` se elimina.
+
+La especificación completa está en [`ESPECIFICACION_FUNCIONAL.md`](docs/ESPECIFICACION_FUNCIONAL.md) y [`ESPECIFICACION_TECNICA.md`](docs/ESPECIFICACION_TECNICA.md). La implementación aún no está incluida en este estado.
 
 ## Pruebas y calidad
 

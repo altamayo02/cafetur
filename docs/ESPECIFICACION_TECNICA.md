@@ -29,11 +29,16 @@ flowchart TB
         DOM[Lógica de negocio]
         MED[Servicio de medios]
         REP[Servicio de reportes]
+        ASI[Servicio de asistente]
     end
     BD[(Base de datos)]
     ARC[(Almacén de archivos)]
     MAP[OpenStreetMap]
+    LLM[Gemini / Groq]
     U --> ROB --> API
+    ROB --> ASI
+    ASI --> LLM
+    ASI --> DOM
     U --> MINI --> API
     API --> SES
     API --> DOM
@@ -55,6 +60,8 @@ flowchart TB
 | Lógica de negocio | Catálogo, publicaciones, solicitudes, validación y estados. |
 | Servicio de medios | Carga, validación y entrega de imágenes. |
 | Servicio de reportes | Consultas agregadas por rango de fechas. |
+| Servicio de asistente | Interpreta texto libre, consulta el catálogo y propone respuestas y acciones validadas. |
+| Adaptador de LLM | Encapsula Gemini y Groq tras una interfaz común con fallback y timeout. |
 | Trabajador | Planificador de vencimientos y entrega reintentable de la bandeja de salida. |
 | Base de datos | Persistencia relacional. |
 | Almacén de archivos | Imágenes y documentos. |
@@ -69,6 +76,8 @@ flowchart TB
 | Base de datos | PostgreSQL 16 | Relacional, sólida, con tipos y restricciones. |
 | Acceso a datos | SQLAlchemy 2 + Alembic | Modelo claro y migraciones versionadas. |
 | Caché y colas | Redis | Sesiones temporales y tareas diferidas. |
+| Modelos de lenguaje | Gemini API + Groq API | Asistente con respaldo entre proveedores. |
+| Cliente HTTP | httpx | Llamadas asíncronas a los proveedores de modelos. |
 | Contenedores | Docker + Compose | Entornos reproducibles. |
 | Pruebas | pytest + httpx | Pruebas unitarias y de integración. |
 
@@ -99,6 +108,7 @@ sequenceDiagram
 - El robot recibe la actualización de Telegram, verifica la firma y delega en el servidor.
 - Las acciones sensibles exigen confirmación explícita.
 - Las notificaciones se envían por el robot; si falla el envío, se reintenta.
+- Los comandos, botones y estados conversacionales se resuelven antes del asistente; solo el texto libre llega al LLM.
 
 ## 7. Seguridad y autorización
 
@@ -122,6 +132,10 @@ flowchart LR
 - La API y el panel de documentación no se publican en producción: `/docs`, `/redoc` y `/openapi.json` responden `404`. Las Mini Apps solo aceptan ser incrustadas por Telegram.
 - `/api/v1/dev/init-data` firma una sesión de administrador solo en desarrollo y se desactiva con `CAFETUR_PERMITIR_INIT_DATA_DEV=false`.
 - Cada usuario puede mantener como máximo 10 solicitudes abiertas; el servicio rechaza nuevas creaciones por encima de ese límite.
+- El asistente recibe solo el texto del usuario y el contexto público del catálogo; nunca el identificador de Telegram, el nombre ni `initData`.
+- Las acciones propuestas por el modelo se validan contra una lista permitida y los identificadores se comprueban en la base de datos. El modelo no puede generar `callback_data`, URLs ni ejecutar escrituras.
+- Las claves de Gemini y Groq viven en `.env`; el asistente se puede desactivar con `CAFETUR_LLM_ACTIVO=false`.
+- El asistente tiene límites globales de concurrencia, tiempo y peticiones por minuto. No hay cuota por usuario.
 
 ## 8. Mini aplicaciones
 
@@ -214,6 +228,7 @@ stateDiagram-v2
 - **Bandeja de salida (DA-06):** cada aviso se guarda en `aviso_salida` dentro de la misma transacción que el cambio de estado. El trabajador los entrega por Telegram, reintenta hasta cinco veces y conserva el error para diagnóstico.
 - **Trazabilidad:** cada transición de solicitud genera una fila en `historial_estado` con estado anterior, nuevo, responsable y motivo cuando aplique.
 - **Rutas:** `POST /api/v1/solicitudes`, `GET /api/v1/solicitudes/mias`, `/bandeja`, `/todas` y `/resumen`, además de `/{id}` y las acciones `cancelar`, `tomar`, `responder`, `responder-informacion` y `moderar`. La consulta `/todas` admite filtros por estado, municipio, publicación y rango de fechas.
+- **Comandos del robot:** `/solicitudes` muestra las enviadas por el actor en los tres roles; `/bandeja` muestra las recibidas en prestador y todas en administrador; `/misolicitudes` se elimina. El botón conserva el texto **Mis Solicitudes**.
 - **Rol simulado del robot (desarrollo):** `CAFETUR_ROL_VISIBLE` fija el rol inicial del administrador y `/rol` lo cambia en caliente. Una compuerta de aiogram bloquea los comandos, botones y callbacks que pertenecen a otro rol antes de llegar al manejador. El estado conversacional se limpia al cambiar de rol.
 - **Avisos por rol (desarrollo):** cada aviso guarda `rol_destino`. El trabajador deja pendientes los avisos del administrador y el robot entrega solo los que coinciden con su rol simulado; al cambiar de rol se entregan los pendientes. En producción se entregan todos.
 - **Solicitudes y prestador:** solo las publicaciones con `prestador_id` admiten solicitudes. El robot oculta los botones y el servicio rechaza la creación como defensa de la API.
@@ -239,7 +254,61 @@ flowchart LR
 - **Respaldos:** `cafetur-respaldo` crea una carpeta con la base de datos, los medios y un manifiesto `respaldo.json`. En SQLite copia el archivo; en PostgreSQL usa `pg_dump --format=custom`. El directorio se configura con `CAFETUR_DIRECTORIO_RESPALDOS`.
 - **Restauración:** se detienen los procesos, se reemplaza la base, se copian los medios, se aplica `alembic upgrade head` y se reinicia. La copia es consistente porque se toma con los procesos detenidos o con `pg_dump`.
 
-## 13. Despliegue
+## 13. Asistente conversacional
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant R as Robot
+    participant A as Asistente
+    participant C as Catálogo
+    participant L as LLM
+    U->>R: mensaje libre
+    R->>A: texto y contexto permitido
+    A->>C: búsqueda de datos públicos
+    C-->>A: resultados acotados
+    A->>L: prompt, contexto y herramientas
+    L-->>A: respuesta y acciones propuestas
+    A->>A: validar tipos e identificadores
+    A-->>R: texto y teclado seguro
+    R-->>U: respuesta
+```
+
+- **Entrada:** solo texto libre en chat privado. Comandos, botones, estados conversacionales y flujos administrativos se resuelven antes y no llaman al modelo.
+- **Contexto:** el servidor recupera municipios, publicaciones y eventos publicados; entrega al modelo un resumen acotado, sin identidad de Telegram ni datos privados.
+- **Herramientas de solo lectura:** `buscar_publicaciones`, `obtener_publicacion`, `listar_municipios`, `listar_eventos` y `listar_categorias`. El modelo solicita; el servidor ejecuta.
+- **Salida:** `respuesta` y hasta cuatro `acciones`. El servidor descarta tipos desconocidos, valida que los identificadores existan y sean públicos, elimina duplicados y agrega **Destinos** y **Agenda** si no queda ninguna acción válida.
+- **Acciones permitidas:** `ver_publicacion`, `ver_mapa`, `ver_galeria`, `ver_municipio`, `ver_eventos`, `mis_solicitudes`, `solicitar_prestador`, `contactar_admin`, `destinos` y `agenda`. Las etiquetas de los botones las define el servidor.
+- **Texto:** se escapa antes de enviarlo y se recorta a unos 700 caracteres. El modelo no puede inyectar HTML ni `callback_data`.
+- **Proveedores:** Gemini `gemini-3.5-flash-lite` como principal; Groq `openai/gpt-oss-120b` como respaldo y `qwen/qwen3.8-27b` como segundo respaldo. Sin modelos locales.
+- **Fallback:** ante `429`, timeout, error de red, JSON inválido o respuesta vacía se pasa al siguiente proveedor. Si todos fallan, el bot responde «El asistente no está disponible en este momento.» con **Destinos**, **Agenda** y **Contactar admin**. No hay reintento automático.
+- **Límites:** máximo 4 llamadas simultáneas, timeout de 10 segundos y tope global de 15 RPM. No hay cuota por usuario.
+- **Historial:** memoria efímera de las últimas tres interacciones por chat, solo en RAM. Se borra al reiniciar o cambiar de rol y no se persiste.
+- **Contactar admin:** flujo determinista. El bot pide la consulta (10 a 1.000 caracteres), la encola en `AVISO_SALIDA` para el administrador y confirma al usuario. El administrador puede responder desde el aviso; la respuesta se encola de vuelta al usuario. El botón se oculta para el administrador y cuando no hay administrador configurado.
+- **Menú del visitante:** `/start` y `/inicio` muestran una bienvenida con ejemplos y sin teclado inline. Los comandos directos y los menús de prestador y administrador se conservan.
+- **Comandos:** `/solicitudes` muestra las enviadas en los tres roles; `/bandeja` muestra las recibidas en prestador y administrador; `/misolicitudes` se elimina.
+- **Privacidad:** el modelo no recibe identidad ni datos de sesión. No se registran conversaciones completas; solo métricas de proveedor, modelo, latencia, motivo de fallback y cantidad de acciones. La capa gratuita de Gemini puede usar los prompts para mejorar sus productos y debe informarse en la política del bot.
+- **Pruebas:** proveedores simulados, validación de acciones, fallback, inyección de prompts, flujo de contacto y comandos. Sin llamadas reales en integración continua.
+- **Datos:** no crea tablas ni migraciones; reutiliza `AVISO_SALIDA` para las consultas y respuestas del administrador.
+
+### Configuración
+
+```text
+CAFETUR_LLM_ACTIVO=true
+CAFETUR_LLM_PROVEEDOR_PRINCIPAL=gemini
+CAFETUR_LLM_MODELO_PRINCIPAL=gemini-3.5-flash-lite
+CAFETUR_LLM_CLAVE_PRINCIPAL=...
+CAFETUR_LLM_PROVEEDOR_RESPALDO=groq
+CAFETUR_LLM_MODELO_RESPALDO=openai/gpt-oss-120b
+CAFETUR_LLM_CLAVE_RESPALDO=...
+CAFETUR_LLM_MODELO_RESPALDO_2=qwen/qwen3.8-27b
+CAFETUR_LLM_TIMEOUT=10
+CAFETUR_LLM_MAX_CONCURRENTES=4
+CAFETUR_LLM_MAX_TOKENS=400
+CAFETUR_LLM_MAX_RPM=15
+```
+
+## 14. Despliegue
 
 ```mermaid
 flowchart LR
@@ -261,18 +330,19 @@ flowchart LR
 - **Migraciones:** se aplican antes de iniciar la nueva versión.
 - **Copias de seguridad:** diarias de la base de datos y del almacén de archivos con `cafetur-respaldo`; en producción se programan con el planificador del sistema o un cron externo.
 
-## 14. Requisitos no funcionales
+## 15. Requisitos no funcionales
 
 | Categoría | Requisito |
 |---|---|
 | Idioma | Interfaz y mensajes en español. |
-| Rendimiento | Respuesta menor a 1 segundo en consultas de catálogo. |
-| Disponibilidad | Servicio continuo; notificaciones reintentables. |
-| Seguridad | Autorización en el servidor y secretos fuera del repositorio. |
-| Privacidad | Mínima recolección de datos y acceso autorizado. |
+| Rendimiento | Respuesta menor a 1 segundo en consultas de catálogo. El asistente responde en menos de 12 segundos o activa el fallback. |
+| Disponibilidad | Servicio continuo; notificaciones reintentables. El asistente degrada a navegación determinista si los proveedores fallan. |
+| Seguridad | Autorización en el servidor y secretos fuera del repositorio. El asistente no ejecuta escrituras ni genera acciones sin validación. |
+| Privacidad | Mínima recolección de datos y acceso autorizado. El asistente no recibe identidad de Telegram ni datos de sesión. |
+| Costo | El asistente usa capas gratuitas con límites globales; no hay cuota por usuario. |
 | Observabilidad | Registro de errores y de transiciones de estado. |
 | Mantenibilidad | Módulos por dominio, migraciones versionadas y pruebas. |
 
-## 15. Plan y asuntos abiertos
+## 16. Plan y asuntos abiertos
 
 El plan de incrementos y el registro de asuntos abiertos están en [`PLAN_DESARROLLO.md`](PLAN_DESARROLLO.md). Las decisiones de arquitectura ratificadas están en [`DECISIONES_ARQUITECTURA.md`](DECISIONES_ARQUITECTURA.md).

@@ -75,6 +75,7 @@ Ni demasiados documentos, ni documentos demasiado largos. El criterio es que un 
 | 4 | Solicitudes de información y reserva, radicado, bandeja de salida, vencimiento y autoaceptación. | El visitante solicita y el prestador responde. | Máquina de estados y vencimiento probados. |
 | 5 | Galería, mapa con OpenStreetMap y formularios largos. | Experiencia visual dentro de Telegram. | Validación de `initData` y atribución del mapa. |
 | 6 | Reportes, seguridad, respaldos, documentación y guion de demostración. | Paquete final listo para evaluar. | Revisión de seguridad y demostración completa. |
+| 7 | Asistente conversacional, menú simplificado del visitante y renombrado de solicitudes. | El visitante escribe y recibe respuestas y botones relevantes. | Asistente, fallback, contacto con administrador y comandos probados. |
 
 ```mermaid
 flowchart LR
@@ -88,9 +89,10 @@ flowchart LR
     I3 --> I5
     I4 --> I6["6 · Reportes y entrega"]
     I5 --> I6
+    I6 --> I7["7 · Asistente conversacional"]
 ```
 
-Los incrementos 1 y 2 pueden avanzar en paralelo tras los cimientos; el 5 puede adelantarse en cuanto exista algo que mostrar.
+Los incrementos 1 y 2 pueden avanzar en paralelo tras los cimientos; el 5 puede adelantarse en cuanto exista algo que mostrar. El 7 depende del catálogo, las solicitudes y la entrega del 6.
 
 ## 6. Definición de terminado
 
@@ -133,6 +135,7 @@ Registro único de asuntos pendientes de decisión.
 | 4 | ¿Se añaden notificaciones por correo en algún momento? | Técnica | Especificación técnica | Abierto | — | — |
 | 5 | ¿Qué proveedor de almacenamiento de imágenes se adopta? | Técnica | Especificación técnica | Abierto | — | — |
 | 6 | ¿Cuál es la estrategia de respaldo y restauración? | Técnica | Especificación técnica | Resuelto | Agente de codificación | DA-13: `cafetur-respaldo` con `pg_dump`/copia SQLite, medios y manifiesto; restauración documentada (2026-12-05). |
+| 7 | ¿Qué proveedor y modelos usa el asistente conversacional? | Técnica | Especificación funcional y técnica | Resuelto | Agente de especificación | DA-14: Gemini `gemini-3.5-flash-lite` principal; Groq `openai/gpt-oss-120b` y `qwen/qwen3.8-27b` de respaldo; sin modelos locales (2026-12-05). |
 
 ### Estados
 

@@ -73,7 +73,8 @@ La lógica de negocio, la autenticación, la autorización, las validaciones, la
 - Mensajes claros y confirmaciones antes de ejecutar operaciones importantes.  
 - Manejo de errores, cancelaciones y situaciones excepcionales.  
 - Reportes básicos que permitan consultar la operación y apoyar la toma de decisiones.  
-- Protección de datos personales y acceso únicamente a la información autorizada.
+- Asistente conversacional que interpreta consultas libres y responde con información del catálogo, con botones contextuales y respaldo determinista.
+- Protección de datos personales y acceso únicamente a la información autorizada; las consultas al asistente no envían la identidad de Telegram al proveedor del modelo.
 
 ## **Productos entregables**
 

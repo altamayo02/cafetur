@@ -226,6 +226,7 @@ Normalización: recortar espacios, minúsculas, quitar tildes y signos antes de 
 - `SOLICITUD.respuesta` es obligatoria cuando una solicitud de información pasa a `respondida` y queda vacía en las reservas.
 - Una fila de `HISTORIAL_ESTADO` referencia exactamente una publicación o una solicitud.
 - Los avisos de `AVISO_SALIDA` se crean en la misma transacción del cambio de estado; se reintentan hasta cinco veces y luego quedan `fallido`.
+- El asistente no crea entidades nuevas. Las consultas al administrador y sus respuestas usan `AVISO_SALIDA` con el destinatario correspondiente; no requieren migración.
 - En desarrollo, los avisos dirigidos al administrador se entregan solo cuando su rol simulado coincide con `rol_destino`; mientras tanto quedan `pendiente`.
 - `PRESTADOR.confianza` solo lo modifica el administrador.
 - Un `PRESTADOR` rechazado debe registrar `motivo_rechazo`; al reenviar la solicitud se limpia el motivo.
@@ -247,3 +248,4 @@ Formato: `CAF-AAAA-NNNNNN`, por ejemplo `CAF-2026-000123`. Se genera de forma se
 | Validación de publicaciones | `PUBLICACION`, `HISTORIAL_ESTADO` |
 | Validación de prestadores | `PRESTADOR`, `USUARIO` |
 | Reportes | `PUBLICACION`, `SOLICITUD`, `PRESTADOR` |
+| Asistente conversacional | `PUBLICACION`, `MUNICIPIO`, `CATEGORIA`, `AVISO_SALIDA` |

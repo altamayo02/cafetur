@@ -25,6 +25,7 @@ Cada decisión incluye: identificador, título, estado, contexto, decisión, alt
 | DA-11 | Administración solo por Telegram | Ratificada |
 | DA-12 | Notificaciones solo por Telegram en el primer incremento | Ratificada |
 | DA-13 | Respaldo local con `pg_dump` y copia de medios | Ratificada |
+| DA-14 | Asistente con Gemini principal y Groq de respaldo | Ratificada |
 
 ## 4. Detalle
 
@@ -131,6 +132,14 @@ Cada decisión incluye: identificador, título, estado, contexto, decisión, alt
 - **Decisión:** el comando `cafetur-respaldo` crea una carpeta por ejecución con la base (`pg_dump` en PostgreSQL, copia del archivo en SQLite), una copia de `medios/` y un manifiesto `respaldo.json`. La restauración es manual y documentada.
 - **Alternativas:** respaldo administrado del proveedor; volcado lógico sin medios.
 - **Consecuencias:** respaldo reproducible y portable; requiere programar el comando en producción y coordinar la restauración con los procesos detenidos.
+
+### DA-14 · Asistente con Gemini principal y Groq de respaldo
+
+- **Estado:** Ratificada.
+- **Contexto:** se requiere un asistente que responda mensajes libres sobre turismo, con buena calidad en español y bajo costo para un proyecto de curso.
+- **Decisión:** usar Gemini `gemini-3.5-flash-lite` como proveedor principal, Groq `openai/gpt-oss-120b` como respaldo y Groq `qwen/qwen3.8-27b` como segundo respaldo. Sin modelos locales. Sin cuota por usuario; solo límites globales de concurrencia, tiempo y peticiones por minuto. El fallback no reintenta y ofrece contacto con el administrador.
+- **Alternativas:** OpenCode Go (orientado a agentes de codificación y con monitoreo de abuso), OpenAI o Anthropic (mayor costo), modelos gratuitos de OpenCode Console (limitados a OpenCode y con posibles usos de datos), modelos locales (descartados por hardware y operación).
+- **Consecuencias:** dependencia de capas gratuitas con límites y catálogos cambiantes; se necesita una abstracción de proveedor, métricas, aviso de privacidad y un fallback determinista. No hay cambios de esquema: las consultas al administrador usan `AVISO_SALIDA`.
 
 ## 5. Enlaces
 
